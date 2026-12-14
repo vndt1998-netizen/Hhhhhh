@@ -92,6 +92,7 @@ section[hidden]{display:none}
 </section>
 
 <style>
+#vp{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto}#vp[hidden]{display:none}.vpw iframe{width:100%;aspect-ratio:16/9;border:0;display:block;background:#000}#vpName{font-weight:700;font-size:15px}
 #player{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;overflow-y:auto}
 #player[hidden]{display:none}
 .ptop{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;gap:10px}
@@ -145,6 +146,12 @@ svg.fig{width:100%;height:auto;display:block;background:#1d1419;border-radius:va
 .yt{display:inline-block;margin-top:8px;color:var(--rest);font-weight:600;font-size:15px;padding:8px 0}
 .done h2{font-size:40px;color:var(--rest)}
 </style>
+<div id="vp" hidden>
+  <div class="ptop"><button id="vpQuit">Thoát</button><span id="vpName"></span></div>
+  <div class="vpw" id="vpFrame"></div>
+  <p class="mute" style="padding:0 16px">Tập theo video. Bấm Hoàn thành khi xong để tính vào số buổi trong tuần.</p>
+  <button class="go" id="vpDone" style="width:calc(100% - 32px);margin:0 16px">Hoàn thành buổi tập</button>
+</div>
 <div id="player" hidden>
   <div class="ptop"><div><button id="quit">Thoát</button><button id="mus">Nhạc: bật</button></div><span id="pos"></span></div>
   <div class="bar"><i id="prog"></i></div>
@@ -353,10 +360,14 @@ const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
 function anim(ts){const t=RM?1:(1-Math.cos(ts/1800*Math.PI*2))/2;document.querySelectorAll("svg.fig").forEach(s=>{if(s.getClientRects().length)drawFig(s,t)});requestAnimationFrame(anim)}
 requestAnimationFrame(anim);
 const PLANS=[
-{id:"vd-mong-dui",n:"Mông đùi với dây",d:"Dây kháng lực · 3 vòng",r:3,ex:["bridge","kickback","rdl","sumo","clamshell","lateralwalk"]},
-{id:"vd-eo",n:"Eo & bụng (từ video đã lưu)",d:"Không dụng cụ · 3 vòng",r:3,ex:["wallsit","walltwist","vacuum"],dur:{wallsit:45,walltwist:45,vacuum:45}},
+{id:"kr-mong",n:"Tập theo video Hàn: mông đùi",d:"오늘의 20분 홈트 · không nhảy, không dụng cụ",vid:"PNrFdfqetHE",min:20},
+{id:"kr-tay",n:"Tập theo video Hàn: tay & vai",d:"빵느 · dùng tạ 1kg",vid:"9zLD6cSgHdY",min:16},
+{id:"kr-eo",n:"Tập theo video Hàn: eo",d:"빅씨스 Bigsis · không nhảy",vid:"sLzceMaWBZc",min:13},
+{id:"kr-pil",n:"Pilates sơ cấp (video Hàn)",d:"빵느 · nhẹ cho khớp, toàn thân",vid:"siXXQID3MXQ",min:28},
+{id:"vd-mong-dui",n:"Mông đùi thon gọn",d:"Dây · 2 vòng · nhịp chậm, nghỉ ngắn",r:2,wk:40,rs:10,rb:30,ex:["bridge","kickback","clamshell","legraise","sumo","lateralwalk"]},
+{id:"vd-eo",n:"Eo & bụng",d:"Không dụng cụ · 3 vòng · kiểu pilates",r:3,wk:40,rs:15,rb:30,ex:["deadbug","plank","walltwist","vacuum"]},
 {id:"vd-gian",n:"Giãn cơ nhẹ",d:"Không dụng cụ · 7 động tác",r:1,wk:30,rs:5,ex:["st_quad","st_ham","st_pig","st_f4","st_but","st_hip","st_kid"],dur:{st_kid:40}},
-{id:"vd-tay",n:"Tay 40/20 × 4 vòng",d:"Dây + tạ 1kg · 4 vòng · 40s tập, 20s nghỉ",r:4,wk:40,rs:20,rb:60,ex:["ohext","tkick","db_ohx","db_lat","pullapart"]},
+{id:"vd-tay",n:"Tay thon gọn",d:"Dây + tạ 1kg · 3 vòng · 40s tập, 15s nghỉ",r:3,wk:40,rs:15,rb:45,ex:["ohext","tkick","db_ohx","db_lat","pullapart"]},
 {id:"mong-dui",n:"Mông to, đùi thon",d:"Dây kháng lực · 3 vòng",r:3,ex:["bridge","kickback","lateralwalk","clamshell","rdl"]},
 {id:"tay-sau",n:"Tay sau nhẹ nhàng",d:"Dây + tạ 1kg · 2 vòng",r:2,ex:["ohext","tkick","db_ohx","pullapart"]},
 {id:"toan-than",n:"Toàn thân đốt mỡ",d:"Không dụng cụ · 2 vòng",r:2,ex:["stepjack","squat","climber","rlunge","plank"]},
@@ -386,7 +397,7 @@ const TODAY=new Date().getDay(),TKEY=localDay(new Date());
 function sched(){return WEEK[TODAY]==="rest"?"vd-gian":WEEK[TODAY]}
 let plan=(()=>{const pk=store.get("tt-pick",null);return pk&&pk.d===TKEY&&pk.p?pk.p:sched()})();
 const S=store.get("tt-set",{w:45,r:15,pr:20,wc:1});let WC=S.wc!==0;$("work").value=S.w;$("rest").value=S.r;$("prep").value=S.pr||20;
-function mins(p){return Math.round(build(p).reduce((t,s)=>t+s.d,0)/60)}
+function mins(p){return p.vid?p.min:Math.round(build(p).reduce((t,s)=>t+s.d,0)/60)}
 const WARM=["wu_march","wu_arm","wu_hip","wu_swing","wu_catcow"];
 const COOL={leg:["st_quad","st_ham","st_pig","st_hip","st_kid"],arm:["st_tri","st_cross","st_kid"],core:["st_hip","st_f4","st_kid"]};
 function coolFor(p){return /tay/.test(p.id)?COOL.arm:/eo|bung/.test(p.id)?COOL.core:COOL.leg}
@@ -394,7 +405,7 @@ function seq(list,ph){const s=[];list.forEach((e,j)=>{const d=e==="st_kid"?40:30
 function drawPlans(){
  $("plans").innerHTML=PLANS.map(p=>`<button class="plan" data-p="${p.id}" aria-pressed="${p.id===plan}"><div><h3>${p.n}</h3><p>${p.d}</p></div><div class="min">${mins(p)}<small>phút</small></div></button>`).join("");
  const p=PLANS.find(x=>x.id===plan)||PLANS[0];
- const wc=WC&&p.id!=="vd-gian";$("preview").innerHTML=(wc?`<li class="wc"><span>Khởi động: ${WARM.map(e=>EX[e].n.toLowerCase()).join(", ")}</span><span>khoảng 4 phút</span></li>`:"")+p.ex.map(e=>`<li><span>${EX[e].n}</span><span>${EX[e].rep}${p.r>1?" · "+p.r+" hiệp":""}</span></li>`).join("")+(wc?`<li class="wc"><span>Giãn cơ: ${coolFor(p).map(e=>EX[e].n.toLowerCase()).join(", ")}</span><span>khoảng ${coolFor(p).length>3?5:3} phút</span></li>`:"");
+ const wc=WC&&p.id!=="vd-gian"&&!p.vid;$("preview").innerHTML=p.vid?`<li class="wc"><span>Video tập theo, có sẵn khởi động và giãn cơ. Bấm Bắt đầu để mở video, tập xong bấm Hoàn thành.</span><span>${p.min} phút</span></li>`:(wc?`<li class="wc"><span>Khởi động: ${WARM.map(e=>EX[e].n.toLowerCase()).join(", ")}</span><span>khoảng 4 phút</span></li>`:"")+p.ex.map(e=>`<li><span>${EX[e].n}</span><span>${EX[e].rep}${p.r>1?" · "+p.r+" hiệp":""}</span></li>`).join("")+(wc?`<li class="wc"><span>Giãn cơ: ${coolFor(p).map(e=>EX[e].n.toLowerCase()).join(", ")}</span><span>khoảng ${coolFor(p).length>3?5:3} phút</span></li>`:"");
  const rest=WEEK[TODAY]==="rest",own=plan!==sched();
  $("today").innerHTML=`<p class="dow">${DN[TODAY]} · hôm nay</p><h2>${rest&&!own?"Ngày nghỉ":p.n}</h2><p>${rest&&!own?"Có thể giãn cơ nhẹ nếu muốn · "+mins(p)+" phút":p.d+" · khoảng "+mins(p)+" phút"}${own?" · bạn đã đổi bài hôm nay":""}</p>`;
  $("start").textContent=rest&&!own?"Giãn cơ nhẹ":"Bắt đầu";
@@ -446,7 +457,8 @@ function show(){const st=steps[idx],ex=EX[st.e],p=PLANS.find(x=>x.id===plan);
  $("phase").textContent=st.k==="work"?(st.ph==="warm"?"Khởi động":st.ph==="cool"?"Giãn cơ":st.rd?"Tập · vòng "+st.rd+"/"+p.r:"Tập"):st.lab;
  $("phase").classList.toggle("rest",rest);$("ring").classList.toggle("rest",rest);
  $("exName").textContent=(rest&&!st.sw?"Tiếp: ":"")+ex.n;
- $("exRep").textContent=(st.sd?st.sd[0].toUpperCase()+st.sd.slice(1)+" · ":"")+"Mục tiêu "+ex.rep;
+ const HOLD=["plank","wallsit","vacuum","walltwist","stepjack","climber","lateralwalk"];
+ $("exRep").textContent=(st.sd?st.sd[0].toUpperCase()+st.sd.slice(1)+" · ":"")+"Mục tiêu "+ex.rep+(st.k==="work"&&!st.ph&&!HOLD.includes(st.e)?" · nhịp chậm 2 giây lên, 2 giây xuống":"");
  $("figP").dataset.ex=st.e;if($("plus")){$("plus").hidden=st.k==="work";$("plus").textContent=st.k==="prep"?"+15 giây chuẩn bị":"+15 giây nghỉ"}MU.lvl=st.k==="work"?1:.3;
  $("cueList").innerHTML=ex.cues.map(c=>`<li>${c}</li>`).join("");
  let n=steps.slice(idx+1).find(x=>x.k==="work");$("next").textContent=n?"Sau đó: "+EX[n.e].n+(n.sd?" ("+n.sd+")":""):"Bài cuối cùng!";
@@ -461,7 +473,7 @@ function loop(){if(paused)return;left=Math.max(0,end-Date.now());const st=steps[
    $("phase").textContent="Chưa vào tư thế · +10 giây";beep(440,.25);if(CAM.voice&&window.speechSynthesis){try{const u=new SpeechSynthesisUtterance("Chưa vào tư thế, thêm 10 giây");u.lang="vi-VN";speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}return}
   return go(idx+1)}}
 function poseReady(){return performance.now()-(CAM.readyAt||0)<900}
-async function start(res){if(res&&res.p){plan=res.p;$("work").value=res.w;$("rest").value=res.r;drawPlans()}const p=PLANS.find(x=>x.id===plan);steps=build(p);paused=false;$("pause").textContent="Tạm dừng";
+async function start(res){if(res&&res.p){plan=res.p;$("work").value=res.w;$("rest").value=res.r;drawPlans()}const p=PLANS.find(x=>x.id===plan);if(p.vid&&!res){openVid(p);return}steps=build(p);paused=false;$("pause").textContent="Tạm dừng";
  try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
  MU.on=MU.bpm>0;mBtn();mStart();
@@ -480,6 +492,10 @@ function finish(){store.set("tt-resume",null);mStop();if(CAM.inPlayer){camOff();
  $("prog").style.width="100%";$("ctl").hidden=true;$("tools").hidden=true;$("guide").hidden=true;
  $("stage").innerHTML=`<div class="done"><h2>Xong rồi!</h2><p>${esc(p.n)} · khoảng ${mins(p)} phút</p><p class="mute">Nhớ giãn cơ 5 phút và uống nước nhé.</p><button class="go" id="fin">Về trang chính</button></div>`;
  $("fin").addEventListener("click",stop)}
+function openVid(p){$("vpName").textContent=p.n;$("vpFrame").innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${p.vid}?playsinline=1&rel=0&autoplay=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Video tập theo"></iframe><div class="clip"><a class="yt" href="https://www.youtube.com/watch?v=${p.vid}" target="_blank" rel="noopener">Mở video trên YouTube ↗</a></div>`;$("vp").hidden=false;try{lock=null;navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>lock=l).catch(()=>{})}catch(e){}}
+function closeVid(){$("vp").hidden=true;$("vpFrame").innerHTML="";try{lock&&lock.release()}catch(e){}lock=null}
+$("vpQuit").addEventListener("click",closeVid);
+$("vpDone").addEventListener("click",()=>{const p=PLANS.find(x=>x.id===plan);const hh=store.get("tt-hist",[]);hh.push({t:Date.now(),p:p.id,m:p.min});store.set("tt-hist",hh.slice(-200));week();closeVid();$("today").insertAdjacentHTML("beforeend",'<p style="color:var(--rest);margin-top:8px">Đã ghi nhận buổi tập hôm nay.</p>')});
 $("start").addEventListener("click",()=>start());drawResume();
 $("bpm").value=String(MU.bpm);$("bpm").addEventListener("change",()=>{MU.bpm=+$("bpm").value;store.set("tt-bpm",MU.bpm)});
 $("mus").addEventListener("click",()=>{if(!MU.bpm){MU.bpm=120;$("bpm").value="120";store.set("tt-bpm",120)}MU.on=!MU.on;mBtn();if(MU.on&&!paused)mStart();else mStop()});
