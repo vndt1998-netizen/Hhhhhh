@@ -132,7 +132,7 @@ section[hidden]{display:none}
 #guide .ok li::marker{content:"✓  ";color:var(--acc)}#guide .bad li::marker{content:"✕  ";color:var(--rest)}
 #guide svg.fig{margin-top:8px;max-height:44vh}
 .clip{margin-top:12px;display:grid;gap:8px;justify-items:center}
-.clip iframe{width:100%;max-width:320px;aspect-ratio:9/16;border:0;border-radius:var(--r);background:#000}
+.clip iframe{width:100%;max-width:560px;aspect-ratio:16/9;border:0;border-radius:var(--r);background:#000}
 .clip a{color:var(--rest);font-weight:600}
 .duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;width:100%}
 .duo .ring{width:100%}
@@ -329,7 +329,9 @@ climber:{A:{h:[90,56],s:[82,62],e:[82,76],w:[82,90],p:[54,68],k:[34,76],a:[14,86
 };
 const EN={wu_march:"march in place high knees warm up",wu_arm:"arm circles warm up",wu_hip:"hip circles warm up",wu_swing:"leg swings warm up",wu_catcow:"cat cow stretch",st_tri:"overhead tricep stretch",st_cross:"cross body shoulder stretch",st_quad:"standing quad stretch",st_ham:"seated hamstring stretch",st_pig:"pigeon pose stretch",st_f4:"figure four stretch lying",st_but:"butterfly stretch",st_hip:"kneeling hip flexor stretch",st_kid:"child pose",kneelthrust:"banded kneeling hip thrust",seatext:"resistance band seated leg extension",walltwist:"wall push torso twist",vacuum:"stomach vacuum exercise",bridge:"banded glute bridge",hipthrust:"banded hip thrust couch",kickback:"banded donkey kickback",clamshell:"banded clamshell",lateralwalk:"banded lateral walk",hydrant:"banded fire hydrant",sumo:"banded sumo squat",squat:"bodyweight squat form",rlunge:"reverse lunge form",rdl:"resistance band romanian deadlift",legraise:"banded side lying leg raise",wallsit:"wall sit form",ohext:"resistance band overhead tricep extension",pushdown:"resistance band tricep pushdown door",tkick:"resistance band tricep kickback",dip:"chair tricep dip form",pullapart:"band pull apart",plank:"plank form",deadbug:"dead bug exercise",stepjack:"low impact jumping jack",climber:"mountain climber form"};
 const fig=(k,cls="")=>`<svg class="fig ${cls}" data-ex="${k}" viewBox="0 -12 120 108" role="img" aria-label="Hình minh họa động tác ${EX[k].n}"></svg>`;
-const yt=k=>`<a class="yt" href="https://www.youtube.com/results?search_query=${encodeURIComponent(EN[k])}" target="_blank" rel="noopener">Xem video mẫu trên YouTube ↗</a>`;
+const VID={kneelthrust:"4CDAqV_G9u8",kickback:"NcaPvfmiDsU",rdl:"NaKsZos0bIY",seatext:"lwmgRyEjWvs",clamshell:"m_ZPapmqeNM",lateralwalk:"PhNkkOieB-8",wallsit:"cWTZ8Am1Ee0",walltwist:"U_YbQRUc9Ko",vacuum:"cub3xhJXsAA",ohext:"Ewqe_z1HKno",pushdown:"HpcDEwCP_cg",tkick:"ZCqQa9AQQbs",dip:"E7WwqwD7NWE",wu_march:"0U_Gi19HiGo",wu_arm:"UVMEnIaY8aU",wu_hip:"qkrJXGVj_OQ",wu_swing:"E68-pMl1Im8",wu_catcow:"LIVJZZyZ2qM",st_quad:"Ztwz8rrDShk",st_ham:"USWE5mCLIoE",st_pig:"AI5A1PRYX7E",st_f4:"xVq2-g_leTI",st_but:"4J7kbCmPScQ",st_hip:"34SlL-PPCWQ",st_kid:"nMp3MlTz9fA",st_tri:"qsyrvNY8uBA",st_cross:"aIq0fLi8iak",bridge:"-8peiPaQM64",hipthrust:"mmscrqxCl8w",hydrant:"AnU6NQHazOo",sumo:"Q_-DRCFqGZ0",squat:"P-yaD24bUE8",rlunge:"Ry-wqegeKlE",legraise:"6s-gtk4kJD4",pullapart:"MnDpmNYUjbc",plank:"3QZlgJ40LfU",deadbug:"o4GKiEoYClI",stepjack:"FJ-seqGfwzA",climber:"cnyTQDSE884"};
+const vframe=k=>VID[k]?`<div class="clip"><iframe src="https://www.youtube-nocookie.com/embed/${VID[k]}?playsinline=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy" title="Video hướng dẫn"></iframe></div>`:"";
+const yt=k=>VID[k]?`<a class="yt" href="https://www.youtube.com/watch?v=${VID[k]}" target="_blank" rel="noopener">Mở video trên YouTube ↗</a>`:`<a class="yt" href="https://www.youtube.com/results?search_query=${encodeURIComponent(EN[k])}" target="_blank" rel="noopener">Tìm video mẫu trên YouTube ↗</a>`;
 function drawFig(svg,t){const D=POSE[svg.dataset.ex];if(!D)return;const A=D.A,B=D.B;
  const q=n=>{const a=A[n]||A[n[0]],b=B[n]||B[n[0]];return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]};
  const pt=n=>Array.isArray(n)?n:q(n);
@@ -478,13 +480,11 @@ $("mus").addEventListener("click",()=>{if(!MU.bpm){MU.bpm=120;$("bpm").value="12
 $("quit").addEventListener("click",stop);
 function setPause(v){if(!steps.length||paused===v)return;paused=v;if(paused){mStop();left=Math.max(0,end-Date.now());$("pause").textContent="Tiếp tục"}else{mStart();end=Date.now()+left;$("pause").textContent="Tạm dừng"}saveProg()}
 $("pause").addEventListener("click",()=>setPause(!paused));
-const CLIP={kneelthrust:["2175436923184065","Phòng Gym Mini"],seatext:["1358430322975176","Phòng Gym Mini"],kickback:["1176970211503002","Alika Selina"],rdl:["964691232621691","Góc Body Đẹp"],wallsit:["2358546394907789","Nghiện Làm Đẹp"],walltwist:["2358546394907789","Nghiện Làm Đẹp"],vacuum:["719957407709617","Xinh Hết Nấc"],clamshell:["1577639870352659","Go with JO Fitness"],lateralwalk:["1577639870352659","Go with JO Fitness"],ohext:["1131691972833058","Hugh Gray"],pushdown:["1131691972833058","Hugh Gray"],tkick:["1131691972833058","Hugh Gray"],dip:["1131691972833058","Hugh Gray"]};
 let gWasPaused=false;
 function openGuide(){const st=steps[idx];if(!st)return;const k=st.e,e=EX[k];gWasPaused=paused;setPause(true);
  $("gName").textContent=e.n;$("gRep").textContent=(st.sd?st.sd[0].toUpperCase()+st.sd.slice(1)+" · ":"")+"Mục tiêu "+e.rep;$("gFig").dataset.ex=k;
  $("gHow").innerHTML=e.how.map(x=>`<li>${x}</li>`).join("");$("gOk").innerHTML=e.cues.map(x=>`<li>${x}</li>`).join("");$("gBad").innerHTML=e.err.map(x=>`<li>${x}</li>`).join("");
- const c=CLIP[k],fb=c?"https://www.facebook.com/reel/"+c[0]:"";
- $("gClip").innerHTML=c?`<div class="clip"><iframe src="https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(fb)}&show_text=false&width=320" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy" title="Clip mẫu"></iframe><a href="${fb}" target="_blank" rel="noopener">Clip gốc của ${esc(c[1])} trên Facebook ↗</a></div>`:`<div class="clip">${yt(k)}</div>`;
+ $("gClip").innerHTML=vframe(k)+`<div class="clip">${yt(k)}</div>`;
  $("guide").hidden=false;$("guide").scrollTop=0}
 function closeGuide(){$("guide").hidden=true;$("gClip").innerHTML="";if(!gWasPaused)setPause(false)}
 $("guideBtn").addEventListener("click",openGuide);$("gClose").addEventListener("click",closeGuide);$("gClose2").addEventListener("click",closeGuide);
@@ -501,6 +501,7 @@ function drawLib(){chips($("areas"),AREAS,fa);chips($("bands"),BANDS,fb);
  $("lib").innerHTML=ids.map(k=>{const e=EX[k];return `<details><summary><h3>${e.n}</h3><span class="rp">${e.rep}</span><div class="tags">${e.a.map(a=>`<span>${a}</span>`).join("")}${e.band?'<span class="band">Dây kháng lực</span>':""}</div></summary><div class="body">${fig(k)}${yt(k)}<h4>Cách tập</h4><ol>${e.how.map(x=>`<li>${x}</li>`).join("")}</ol><h4>Tư thế đúng</h4><ul class="ok">${e.cues.map(x=>`<li>${x}</li>`).join("")}</ul><h4>Lỗi hay gặp</h4><ul class="bad">${e.err.map(x=>`<li>${x}</li>`).join("")}</ul></div></details>`}).join("")||'<p class="mute">Không có bài phù hợp.</p>'}
 $("areas").addEventListener("click",e=>{const b=e.target.closest("button");if(b){fa=b.dataset.v;drawLib()}});
 $("bands").addEventListener("click",e=>{const b=e.target.closest("button");if(b){fb=b.dataset.v;drawLib()}});
+$("lib").addEventListener("toggle",e=>{const d=e.target;if(d.open&&!d.dataset.v){const k=d.querySelector("[data-ex]");if(k){d.querySelector(".body").insertAdjacentHTML("afterbegin",vframe(k.dataset.ex));d.dataset.v=1}}},true);
 $("lib").addEventListener("click",e=>{const b=e.target.closest("[data-check]");if(!b)return;$("pcEx").value=b.dataset.check;drawPc();location.hash="tu-the";scrollTo(0,0)});
 drawLib();
 
