@@ -84,6 +84,7 @@ section[hidden]{display:none}
       <label>Thời gian mỗi bài<select id="work"><option>30</option><option>40</option><option selected>45</option><option>60</option></select></label>
       <label>Nghỉ giữa các bài<select id="rest"><option>10</option><option selected>15</option><option>20</option><option>30</option></select></label>
       <label>Tự bật camera khi tập<select id="autocam"><option value="1">Có, toàn màn hình</option><option value="0">Không</option></select></label>
+      <label>Chất lượng camera<select id="camres"><option value="1">Nhẹ máy (khuyên dùng)</option><option value="0">Nét hơn</option></select></label>
       <label>Khởi động & giãn cơ<select id="wc"><option value="1">Có (khuyên dùng)</option><option value="0">Không</option></select></label>
       <label>Chuẩn bị trước khi tập<select id="prep"><option value="10">10 giây</option><option value="20" selected>20 giây</option><option value="30">30 giây</option><option value="45">45 giây</option></select></label>
       <label>Nhạc nền theo beat<select id="bpm"><option value="0">Tắt</option><option value="100">Chậm · 100 BPM</option><option value="120">Vừa · 120 BPM</option><option value="140">Nhanh · 140 BPM</option></select></label>
@@ -154,7 +155,7 @@ svg.fig{width:100%;height:auto;display:block;background:#1d1419;border-radius:va
   <button class="go" id="vpDone" style="width:calc(100% - 32px);margin:0 16px">Hoàn thành buổi tập</button>
 </div>
 <div id="player" hidden>
-  <div class="ptop"><div><button id="quit">Thoát</button><button id="mus">Nhạc: bật</button><button id="vox">Giọng đọc: bật</button></div><span id="pos"></span></div>
+  <div class="ptop"><div><button id="quit">Thoát</button><button id="mus">Nhạc: bật</button><button id="vox">Nhắc: giọng đọc</button></div><span id="pos"></span></div>
   <div class="bar"><i id="prog"></i></div>
   <div class="stage" id="stage">
     <div class="phase" id="phase">Chuẩn bị</div>
@@ -407,7 +408,7 @@ const WEEK=Object.assign({},WDEF,store.get("tt-week",{}));
 const TODAY=new Date().getDay(),TKEY=localDay(new Date());
 function sched(){return WEEK[TODAY]==="rest"?"vd-gian":WEEK[TODAY]}
 let plan=(()=>{const pk=store.get("tt-pick",null);return pk&&pk.d===TKEY&&pk.p?pk.p:sched()})();
-const S=store.get("tt-set",{w:45,r:15,pr:20,wc:1,cam:1});let WC=S.wc!==0;let AC=S.cam!==0;$("work").value=S.w;$("rest").value=S.r;$("prep").value=S.pr||20;
+const S=store.get("tt-set",{w:45,r:15,pr:20,wc:1,cam:1});let WC=S.wc!==0;let AC=S.cam!==0;let CAMLO=S.lo!==0;$("work").value=S.w;$("rest").value=S.r;$("prep").value=S.pr||20;
 function mins(p){return p.vid?p.min:Math.round(build(p).reduce((t,s)=>t+s.d,0)/60)}
 const WARM=["wu_march","wu_arm","wu_hip","wu_swing","wu_catcow"];
 const COOL={leg:["st_quad","st_ham","st_pig","st_hip","st_kid"],arm:["st_tri","st_cross","st_kid"],core:["st_hip","st_f4","st_kid"]};
@@ -425,8 +426,8 @@ function drawPlans(){
  $("week").querySelectorAll("select").forEach(s=>s.value=WEEK[s.dataset.d]);}
 $("week").addEventListener("change",e=>{const s=e.target.closest("select");if(!s)return;const d=+s.dataset.d,old=sched();WEEK[d]=s.value;store.set("tt-week",WEEK);if(d===TODAY&&plan===old){plan=sched();store.set("tt-pick",null)}drawPlans()});
 $("plans").addEventListener("click",e=>{const b=e.target.closest(".plan");if(!b)return;plan=b.dataset.p;store.set("tt-pick",{d:TKEY,p:plan});drawPlans();$("moreP").open=false;scrollTo(0,0)});
-$("wc").value=WC?"1":"0";$("autocam").value=AC?"1":"0";
-for(const id of ["work","rest","prep","wc","autocam"])$(id).addEventListener("change",()=>{WC=$("wc").value==="1";AC=$("autocam").value==="1";store.set("tt-set",{w:+$("work").value,r:+$("rest").value,pr:+$("prep").value,wc:WC?1:0,cam:AC?1:0});drawPlans()});
+$("wc").value=WC?"1":"0";$("autocam").value=AC?"1":"0";$("camres").value=CAMLO?"1":"0";
+for(const id of ["work","rest","prep","wc","autocam","camres"])$(id).addEventListener("change",()=>{WC=$("wc").value==="1";AC=$("autocam").value==="1";CAMLO=$("camres").value==="1";store.set("tt-set",{w:+$("work").value,r:+$("rest").value,pr:+$("prep").value,wc:WC?1:0,cam:AC?1:0,lo:CAMLO?1:0});drawPlans()});
 drawPlans();
 
 /* player */
@@ -509,8 +510,8 @@ $("vpQuit").addEventListener("click",closeVid);
 $("vpDone").addEventListener("click",()=>{const p=PLANS.find(x=>x.id===plan);const hh=store.get("tt-hist",[]);hh.push({t:Date.now(),p:p.id,m:p.min});store.set("tt-hist",hh.slice(-200));week();closeVid();$("today").insertAdjacentHTML("beforeend",'<p style="color:var(--rest);margin-top:8px">Đã ghi nhận buổi tập hôm nay.</p>')});
 $("start").addEventListener("click",()=>start());
 $("start").addEventListener("click",unlockSay);$("resume").addEventListener("click",unlockSay);$("pcam").addEventListener("click",unlockSay);
-function voxBtn(){$("vox").textContent="Giọng đọc: "+(CAM.voice?"bật":"tắt")}
-$("vox").addEventListener("click",()=>{CAM.voice=!CAM.voice;store.set("tt-voice",CAM.voice);voxBtn();if(!CAM.voice)try{speechSynthesis.cancel()}catch(e){}else{unlockSay();say("Đã bật giọng đọc",1)}});drawResume();
+function voxBtn(){$("vox").textContent="Nhắc: "+({voice:"giọng đọc",beep:"tiếng bíp",off:"tắt"})[CAM.vmode]}
+$("vox").addEventListener("click",()=>{CAM.vmode={voice:"beep",beep:"off",off:"voice"}[CAM.vmode];store.set("tt-vmode",CAM.vmode);voxBtn();try{speechSynthesis.cancel()}catch(e){}if(CAM.vmode==="voice"){unlockSay();say("Đã bật giọng đọc",1)}else if(CAM.vmode==="beep")say("Tốt",1)});drawResume();
 $("bpm").value=String(MU.bpm);$("bpm").addEventListener("change",()=>{MU.bpm=+$("bpm").value;store.set("tt-bpm",MU.bpm)});
 $("mus").addEventListener("click",()=>{if(!MU.bpm){MU.bpm=120;$("bpm").value="120";store.set("tt-bpm",120)}MU.on=!MU.on;mBtn();if(MU.on&&!paused)mStart();else mStop()});
 $("quit").addEventListener("click",stop);
@@ -549,7 +550,7 @@ $("pcEx").addEventListener("change",drawPc);drawPc();
 /* ===== live camera pose coaching (MediaPipe Pose Landmarker, runs on-device) ===== */
 const MP="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODEL="https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
-const CAM={lm:null,stream:null,on:false,raf:0,cur:null,n:0,st:"up",dip:false,hold:0,holdT:0,cnt:{},msg:"",flash:"",flashT:0,lastSay:0,said:"",voice:store.get("tt-voice",true),inPlayer:false};
+const CAM={lm:null,stream:null,on:false,raf:0,cur:null,n:0,st:"up",dip:false,hold:0,holdT:0,cnt:{},msg:"",flash:"",flashT:0,lastSay:0,said:"",voice:true,vmode:store.get("tt-vmode",store.get("tt-voice",true)===false?"off":"voice"),inPlayer:false};
 const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32]];
 const SIDE={L:{sh:11,el:13,wr:15,hip:23,kn:25,an:27},R:{sh:12,el:14,wr:16,hip:24,kn:26,an:28}};
 function J(L,W,H){const P=i=>[L[i].x*W,L[i].y*H],v=i=>L[i].visibility??1,d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -592,13 +593,18 @@ const NAMES={sh:"vai",el:"khuỷu tay",wr:"cổ tay",hip:"hông",kn:"đầu gố
 function curEx(){return CAM.inPlayer&&steps[idx]?steps[idx].e:$("pcEx").value}
 let VV=null;function viVoice(){try{const vs=speechSynthesis.getVoices();VV=vs.find(v=>/^vi/i.test(v.lang))||null}catch(e){}}
 try{viVoice();speechSynthesis.onvoiceschanged=viVoice}catch(e){}
-function say(msg,force){if(!CAM.voice||!window.speechSynthesis||!msg)return;try{const u=new SpeechSynthesisUtterance(msg);u.lang="vi-VN";if(VV)u.voice=VV;u.rate=1.05;
- if(MU.out){try{MU.out.gain.setTargetAtTime(.15,ac.currentTime,.1)}catch(e){}}u.onend=u.onerror=()=>{if(MU.out)try{MU.out.gain.setTargetAtTime(.55,ac.currentTime,.2)}catch(e){}const v=$("vid");if(CAM.on&&v.paused)v.play().catch(()=>{})};u.onstart=()=>{const v=$("vid");if(CAM.on&&v.paused)v.play().catch(()=>{})};
- CAM.said=msg;CAM.lastSay=performance.now();CAM.busy=1;u.addEventListener("end",()=>CAM.busy=0);u.addEventListener("error",()=>CAM.busy=0);setTimeout(()=>CAM.busy=0,4000);
- setTimeout(()=>{try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},0)}catch(e){}}
+function say(msg,force){const md=CAM.vmode||"voice";if(md==="off"||!msg)return;
+ const ok=/^Tốt|Đã bật/.test(msg);CAM.said=msg;CAM.lastSay=performance.now();
+ if(md==="beep"||!window.speechSynthesis){if(ok)beep(880,.12);else{beep(300,.14);setTimeout(()=>beep(300,.14),220)}return}
+ const t=force?msg:msg.split(/[.,;]/)[0].trim();
+ try{const u=new SpeechSynthesisUtterance(t);u.lang="vi-VN";if(VV)u.voice=VV;u.rate=1.15;
+ if(MU.out){try{MU.out.gain.setTargetAtTime(.15,ac.currentTime,.1)}catch(e){}}
+ const done=()=>{CAM.speaking=0;if(MU.out)try{MU.out.gain.setTargetAtTime(.55,ac.currentTime,.2)}catch(e){}const v=$("vid");if(CAM.on&&v.paused)v.play().catch(()=>{})};
+ u.onend=u.onerror=done;CAM.speaking=1;setTimeout(()=>{if(CAM.speaking)done()},3000);
+ setTimeout(()=>{try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){CAM.speaking=0}},0)}catch(e){CAM.speaking=0}}
 function unlockSay(){try{if(window.speechSynthesis&&!CAM.unlocked){const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u);CAM.unlocked=1}}catch(e){}}
 function setUI(stat,cls,msg){const s=$("cStat");s.textContent=stat;s.className="pill "+cls;$("cMsg").textContent=msg;CAM.msg=msg;
- if(msg&&cls==="bad"){const now=performance.now();if(msg!==CAM.said?now-CAM.lastSay>2500:now-CAM.lastSay>6000)say(msg)}}
+ if(msg&&cls==="bad"){const now=performance.now();if(msg!==CAM.said?now-CAM.lastSay>4000:now-CAM.lastSay>9000)say(msg)}}
 const RT={stand:["db_ohx","db_lat","squat","sumo","rlunge","rdl","lateralwalk","ohext","pushdown","tkick","pullapart","stepjack","walltwist","vacuum"],flat:["bridge","hipthrust","clamshell","legraise","deadbug","plank","climber","kickback","hydrant"],kneel:["kneelthrust"],seat:["seatext","dip"],wall:["wallsit"],any:["wu_march","wu_arm","wu_hip","wu_swing","wu_catcow","st_tri","st_cross","st_quad","st_ham","st_pig","st_f4","st_but","st_hip","st_kid"]};
 const RHINT={any:"Vào tư thế như hình mẫu",stand:"Đứng thẳng, thấy toàn thân trong khung",flat:"Nằm hoặc chống xuống sàn, nghiêng người với camera",kneel:"Quỳ thẳng trên hai gối",seat:"Ngồi lên ghế, nghiêng người với camera",wall:"Dựa lưng vào tường, hạ xuống tới khi gối gần 90 độ"};
 function rtype(k){for(const t in RT)if(RT[t].includes(k))return t;return "stand"}
@@ -611,7 +617,7 @@ function inPose(j,t){const ln=j.lean(),kn=j.kneeA(),hp=j.hipA();
 function inWork(){return CAM.inPlayer&&steps[idx]&&steps[idx].k==="work"}
 function autoStop(msg,sp){if(paused)return;say(sp||msg.replace("Tạm dừng · ","Tạm dừng, "),1);CAM.auto=true;CAM.okSince=0;setPause(true);$("phase").textContent=msg;$("phase").classList.add("rest");beep(330,.3)}
 function autoGuard(issue){if(!inWork())return;const now=performance.now();
- if(issue){CAM.okSince=0;if(!paused)autoStop("Tạm dừng · sửa tư thế","Tạm dừng. "+issue)}
+ if(issue){CAM.okSince=0;if(!paused)autoStop("Tạm dừng · sửa tư thế",issue.split(/[.,;]/)[0].trim())}
  else if(CAM.auto&&paused){if(!CAM.okSince)CAM.okSince=now;if(now-CAM.okSince>1200){CAM.auto=false;setPause(false);show();say("Tốt rồi, tập tiếp",1)}}}
 function lostGuard(){if(!inWork())return;CAM.lost=(CAM.lost||0)+1;CAM.okSince=0;if(CAM.lost>20&&!paused)autoStop("Tạm dừng · không thấy bạn trong khung")}
 function evalPose(L,W,H){const k=curEx(),R=RULES[k]||{need:[],checks:[]};
@@ -646,16 +652,16 @@ function drawSk(L){const v=$("vid"),c=$("cv"),W=v.videoWidth,H=v.videoHeight;if(
  for(const [a,b] of BONES){if((L[a].visibility??1)<.4||(L[b].visibility??1)<.4)continue;x.beginPath();x.moveTo(L[a].x*W,L[a].y*H);x.lineTo(L[b].x*W,L[b].y*H);x.stroke()}
  x.fillStyle="#fbeee9";for(const i of [0,11,12,13,14,15,16,23,24,25,26,27,28]){if((L[i].visibility??1)<.4)continue;x.beginPath();x.arc(L[i].x*W,L[i].y*H,x.lineWidth*1.1,0,7);x.fill()}}
 let lastTs=0;
-async function camRestart(){if(CAM.fixing)return;CAM.fixing=1;try{if(CAM.stream)CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:480},height:{ideal:360}},audio:false});const v=$("vid");v.srcObject=CAM.stream;await v.play()}catch(e){}CAM.lastT=-1;CAM.stuckAt=0;CAM.fixing=0}
+async function camRestart(){if(CAM.fixing)return;CAM.fixing=1;try{if(CAM.stream)CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=await navigator.mediaDevices.getUserMedia({video:CAMLO?{facingMode:"user",width:{ideal:320},height:{ideal:240},frameRate:{ideal:15,max:20}}:{facingMode:"user",width:{ideal:480},height:{ideal:360}},audio:false});const v=$("vid");v.srcObject=CAM.stream;await v.play()}catch(e){}CAM.lastT=-1;CAM.stuckAt=0;CAM.fixing=0}
 function camWatch(v){const now=performance.now();if(v.paused){v.play().catch(()=>{})}
  const tr=CAM.stream&&CAM.stream.getVideoTracks()[0];if(tr&&tr.readyState==="ended")return camRestart();
  if(v.currentTime!==CAM.lastT){CAM.lastT=v.currentTime;CAM.stuckAt=0;return}
  if(!CAM.stuckAt){CAM.stuckAt=now;return}
  if(now-CAM.stuckAt>800)v.play().catch(()=>{});if(now-CAM.stuckAt>2500)camRestart()}
 function camLoop(){if(!CAM.on)return;const v=$("vid");camWatch(v);
- if(v.readyState>=2&&CAM.lm){let ts=performance.now();if(ts<=lastTs)ts=lastTs+1;lastTs=ts;
+ if(v.readyState>=2&&CAM.lm&&!CAM.speaking){let ts=performance.now();if(ts<=lastTs)ts=lastTs+1;lastTs=ts;
   try{const r=CAM.lm.detectForVideo(v,ts);const L=r.landmarks&&r.landmarks[0];evalPose(L,v.videoWidth,v.videoHeight);drawSk(L)}catch(e){}}
- CAM.raf=requestAnimationFrame(()=>setTimeout(camLoop,70))}
+ CAM.raf=requestAnimationFrame(()=>setTimeout(camLoop,CAMLO?110:70))}
 async function loadModel(){if(CAM.lm)return;setUI("Đang tải","wait","Đang tải mô hình nhận diện tư thế (lần đầu khoảng 5–10 giây)…");
  const m=await import(MP+"/vision_bundle.mjs");const fs=await m.FilesetResolver.forVisionTasks(MP+"/wasm");
  const opt=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:"VIDEO",numPoses:1});
@@ -664,7 +670,7 @@ const INAPP=/FBAN|FBAV|FB_IAB|Instagram|Zalo|Line\/|Messenger|MicroMessenger|Tik
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 async function camOn(){if(CAM.on)return;$("camBtn").disabled=true;$("idle").textContent="Đang mở camera…";
  try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("Trình duyệt này không hỗ trợ camera, hoặc trang chưa mở qua https.");
-  CAM.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:480},height:{ideal:360}},audio:false});
+  CAM.stream=await navigator.mediaDevices.getUserMedia({video:CAMLO?{facingMode:"user",width:{ideal:320},height:{ideal:240},frameRate:{ideal:15,max:20}}:{facingMode:"user",width:{ideal:480},height:{ideal:360}},audio:false});
   const v=$("vid");v.srcObject=CAM.stream;await v.play();$("idle").hidden=true;
   await loadModel();CAM.on=true;$("camBtn").textContent="Tắt camera";$("pcam")&&($("pcam").textContent="Tắt camera");camLoop();
  }catch(e){camOff();$("idle").hidden=false;const nm=(e&&e.name)||"Lỗi";const tip=INAPP?" Bạn đang mở trang trong trình duyệt của một app khác (Facebook, Zalo, Claude…), trình duyệt này chặn camera. Bấm ⋯ hoặc biểu tượng chia sẻ → Mở bằng Safari/Chrome.":IOS?" Trên iPhone: bấm aA (hoặc biểu tượng bên trái thanh địa chỉ) → Cài đặt trang web → Camera → Cho phép, rồi tải lại trang. Nếu dùng Chrome: Cài đặt iPhone → Chrome → bật Camera.":" Bấm biểu tượng ổ khóa cạnh địa chỉ web → Quyền → Camera → Cho phép, rồi tải lại trang.";
