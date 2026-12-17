@@ -83,6 +83,7 @@ section[hidden]{display:none}
     <div class="set">
       <label>Thời gian mỗi bài<select id="work"><option>30</option><option>40</option><option selected>45</option><option>60</option></select></label>
       <label>Nghỉ giữa các bài<select id="rest"><option>10</option><option selected>15</option><option>20</option><option>30</option></select></label>
+      <label>Tự bật camera khi tập<select id="autocam"><option value="1">Có, toàn màn hình</option><option value="0">Không</option></select></label>
       <label>Khởi động & giãn cơ<select id="wc"><option value="1">Có (khuyên dùng)</option><option value="0">Không</option></select></label>
       <label>Chuẩn bị trước khi tập<select id="prep"><option value="10">10 giây</option><option value="20" selected>20 giây</option><option value="30">30 giây</option><option value="45">45 giây</option></select></label>
       <label>Nhạc nền theo beat<select id="bpm"><option value="0">Tắt</option><option value="100">Chậm · 100 BPM</option><option value="120">Vừa · 120 BPM</option><option value="140">Nhanh · 140 BPM</option></select></label>
@@ -165,7 +166,7 @@ svg.fig{width:100%;height:auto;display:block;background:#1d1419;border-radius:va
     <button class="plus" id="plus">+15 giây chuẩn bị</button>
   </div>
   <div class="ctl" id="ctl"><button id="back">Lùi</button><button class="main" id="pause">Tạm dừng</button><button id="skip">Bỏ qua</button></div>
-  <div class="tools" id="tools"><button id="guideBtn">Hướng dẫn bài này</button><button id="pcam">Camera chỉnh tư thế</button></div>
+  <div class="tools" id="tools"><button id="guideBtn">Hướng dẫn bài này</button><button id="pcam">Camera chỉnh tư thế</button><button id="pfull" hidden style="grid-column:1/-1">Camera toàn màn hình</button></div>
   <div id="guide" hidden>
     <div class="gtop"><h2 id="gName"></h2><button id="gClose" class="gres">Tập tiếp</button></div>
     <p class="mute" id="gRep"></p>
@@ -225,6 +226,16 @@ summary .rp{font-size:14px;color:var(--rest);font-weight:600;text-align:right}
 .res ul{margin:0;padding-left:20px}
 .tip{font-size:14px;color:var(--mute);margin:0}
 .duo .cam{aspect-ratio:3/4}
+#player.camfull #camBox{position:fixed;inset:0;z-index:30;width:100%;height:100%;max-height:none;aspect-ratio:auto;border-radius:0}
+#player.camfull .cmsg{font-size:18px}
+.hud{display:none}
+#player.camfull .hud{display:grid;gap:10px;pointer-events:auto;padding-bottom:env(safe-area-inset-bottom)}
+.hud .ht{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;text-shadow:0 1px 8px #000}
+.hud .htime{font-size:64px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.hud .hname{font-size:22px;font-weight:800;line-height:1.15}
+.hud .hph{font-size:15px;color:var(--rest);font-weight:700}
+.hud .hb{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px}
+.hud button{background:rgba(22,15,20,.8)}.hud .hmain{background:var(--acc);color:#1a0b08;font-weight:800}
 .duo .cmsg{font-size:14px;padding:6px 8px}.duo .reps{font-size:22px}
 </style>
 <section id="tu-the" class="wrap" hidden>
@@ -237,7 +248,7 @@ summary .rp{font-size:14px;color:var(--rest);font-weight:600;text-align:right}
     <div id="camHome"><div class="cam" id="camBox">
       <video id="vid" playsinline muted></video><canvas id="cv"></canvas>
       <div class="idle" id="idle">Bấm "Bật camera" để bắt đầu.<br>Hình ảnh chỉ xử lý trên máy bạn, không gửi đi đâu.</div>
-      <div class="ov"><div class="top"><span class="pill" id="cStat">Chưa bật</span><div class="reps" id="cRep"></div></div><p class="cmsg" id="cMsg"></p></div>
+      <div class="ov"><div class="top"><span class="pill" id="cStat">Chưa bật</span><div class="reps" id="cRep"></div></div><p class="cmsg" id="cMsg"></p><div class="hud"><div class="ht"><div><div class="hph" id="hPh"></div><div class="hname" id="hName"></div></div><div class="htime" id="hTime"></div></div><div class="hb"><button id="hMin">Thu nhỏ</button><button class="hmain" id="hPause">Tạm dừng</button><button id="hSkip">Bỏ qua</button></div></div></div>
     </div></div>
     <div class="row2"><button id="camBtn">Bật camera</button><button id="voiceBtn">Đọc góp ý: bật</button></div>
     <div class="res"><div id="pcFig"></div>
@@ -396,7 +407,7 @@ const WEEK=Object.assign({},WDEF,store.get("tt-week",{}));
 const TODAY=new Date().getDay(),TKEY=localDay(new Date());
 function sched(){return WEEK[TODAY]==="rest"?"vd-gian":WEEK[TODAY]}
 let plan=(()=>{const pk=store.get("tt-pick",null);return pk&&pk.d===TKEY&&pk.p?pk.p:sched()})();
-const S=store.get("tt-set",{w:45,r:15,pr:20,wc:1});let WC=S.wc!==0;$("work").value=S.w;$("rest").value=S.r;$("prep").value=S.pr||20;
+const S=store.get("tt-set",{w:45,r:15,pr:20,wc:1,cam:1});let WC=S.wc!==0;let AC=S.cam!==0;$("work").value=S.w;$("rest").value=S.r;$("prep").value=S.pr||20;
 function mins(p){return p.vid?p.min:Math.round(build(p).reduce((t,s)=>t+s.d,0)/60)}
 const WARM=["wu_march","wu_arm","wu_hip","wu_swing","wu_catcow"];
 const COOL={leg:["st_quad","st_ham","st_pig","st_hip","st_kid"],arm:["st_tri","st_cross","st_kid"],core:["st_hip","st_f4","st_kid"]};
@@ -414,8 +425,8 @@ function drawPlans(){
  $("week").querySelectorAll("select").forEach(s=>s.value=WEEK[s.dataset.d]);}
 $("week").addEventListener("change",e=>{const s=e.target.closest("select");if(!s)return;const d=+s.dataset.d,old=sched();WEEK[d]=s.value;store.set("tt-week",WEEK);if(d===TODAY&&plan===old){plan=sched();store.set("tt-pick",null)}drawPlans()});
 $("plans").addEventListener("click",e=>{const b=e.target.closest(".plan");if(!b)return;plan=b.dataset.p;store.set("tt-pick",{d:TKEY,p:plan});drawPlans();$("moreP").open=false;scrollTo(0,0)});
-$("wc").value=WC?"1":"0";
-for(const id of ["work","rest","prep","wc"])$(id).addEventListener("change",()=>{WC=$("wc").value==="1";store.set("tt-set",{w:+$("work").value,r:+$("rest").value,pr:+$("prep").value,wc:WC?1:0});drawPlans()});
+$("wc").value=WC?"1":"0";$("autocam").value=AC?"1":"0";
+for(const id of ["work","rest","prep","wc","autocam"])$(id).addEventListener("change",()=>{WC=$("wc").value==="1";AC=$("autocam").value==="1";store.set("tt-set",{w:+$("work").value,r:+$("rest").value,pr:+$("prep").value,wc:WC?1:0,cam:AC?1:0});drawPlans()});
 drawPlans();
 
 /* player */
@@ -466,7 +477,7 @@ function show(){const st=steps[idx],ex=EX[st.e],p=PLANS.find(x=>x.id===plan);
  $("pos").textContent="Bài "+Math.min(dn+1,works)+"/"+works;$("prog").style.width=(dn/works*100)+"%";}
 function go(i){if(typeof CAM!=="undefined")CAM.auto=false;if(!paused)mStart();idx=i;if(idx>=steps.length)return finish();left=steps[idx].d*1000;end=Date.now()+left;lastBeep=-1;show();beep(steps[idx].k==="work"?880:520,.35);loop();saveProg()}
 function loop(){if(paused)return;left=Math.max(0,end-Date.now());const st=steps[idx],sec=Math.ceil(left/1000);
- $("time").textContent=sec;$("arc").style.strokeDashoffset=C*(1-left/(st.d*1000));
+ $("time").textContent=sec;if($("player").classList.contains("camfull")){$("hTime").textContent=sec;$("hPh").textContent=$("phase").textContent;$("hName").textContent=$("exName").textContent;$("hPause").textContent=$("pause").textContent}$("arc").style.strokeDashoffset=C*(1-left/(st.d*1000));
  if(sec<=3&&sec>0&&sec!==lastBeep){lastBeep=sec;beep(660,.12)}
  if(left<=0){const nx=steps[idx+1];
   if(st.k!=="work"&&CAM.on&&CAM.inPlayer&&nx&&nx.k==="work"&&!poseReady()&&(st.ext||0)<6){st.ext=(st.ext||0)+1;st.d+=10;end=Date.now()+10000;lastBeep=-1;
@@ -478,7 +489,7 @@ async function start(res){if(res&&res.p){plan=res.p;$("work").value=res.w;$("res
  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
  MU.on=MU.bpm>0;mBtn();mStart();
  try{lock=await navigator.wakeLock.request("screen")}catch(e){}
- $("ctl").hidden=false;$("tools").hidden=false;$("player").hidden=false;restoreStage();clearInterval(tick);if(res&&res.p&&res.i<steps.length){go(res.i);left=Math.min(res.l,steps[idx].d*1000);end=Date.now()+left;setPause(true);loop0()}else go(0);tick=setInterval(loop,200)}
+ $("ctl").hidden=false;$("tools").hidden=false;$("player").hidden=false;restoreStage();clearInterval(tick);if(res&&res.p&&res.i<steps.length){go(res.i);left=Math.min(res.l,steps[idx].d*1000);end=Date.now()+left;setPause(true);loop0()}else go(0);tick=setInterval(loop,200);if(AC&&!CAM.inPlayer)camInPlayer()}
 function loop0(){$("time").textContent=Math.ceil(left/1000);$("arc").style.strokeDashoffset=C*(1-left/(steps[idx].d*1000))}
 function saveProg(){if(!steps.length||idx>=steps.length||$("player").hidden)return;const W=steps.filter(x=>x.k==="work");store.set("tt-resume",{p:plan,i:idx,l:Math.round(paused?left:Math.max(0,end-Date.now())),w:$("work").value,r:$("rest").value,t:Date.now(),n:W.length,dn:steps.slice(0,idx).filter(x=>x.k==="work").length})}
 function drawResume(){const r=store.get("tt-resume",null),b=$("resume"),p=r&&PLANS.find(x=>x.id===r.p);if(!p||Date.now()-r.t>864e5){b.hidden=true;return}b.hidden=false;b.textContent="Tập tiếp: "+p.n+" · bài "+Math.min(r.dn+1,r.n)+"/"+r.n}
@@ -486,8 +497,8 @@ $("resume").addEventListener("click",()=>start(store.get("tt-resume",null)));
 addEventListener("visibilitychange",()=>{if(document.hidden)saveProg();else if(!$("player").hidden&&!paused)mStart()});addEventListener("pagehide",saveProg);
 const stageHTML=$("stage").innerHTML;
 function restoreStage(){if(!$("time")){$("stage").innerHTML=stageHTML;$("arc").style.strokeDasharray=C}}
-function stop(){saveProg();mStop();if(CAM.inPlayer){camOff();camToPlayer(false)}clearInterval(tick);tick=null;try{lock&&lock.release()}catch(e){}lock=null;$("player").hidden=true;drawResume()}
-function finish(){store.set("tt-resume",null);mStop();if(CAM.inPlayer){camOff();camToPlayer(false)}clearInterval(tick);const p=PLANS.find(x=>x.id===plan);
+function stop(){saveProg();mStop();if(CAM.inPlayer)camOutPlayer();setFull(false);clearInterval(tick);tick=null;try{lock&&lock.release()}catch(e){}lock=null;$("player").hidden=true;drawResume()}
+function finish(){store.set("tt-resume",null);mStop();if(CAM.inPlayer)camOutPlayer();setFull(false);clearInterval(tick);const p=PLANS.find(x=>x.id===plan);
  const h=store.get("tt-hist",[]);h.push({t:Date.now(),p:p.id,m:mins(p)});store.set("tt-hist",h.slice(-200));week();beep(988,.6);
  $("prog").style.width="100%";$("ctl").hidden=true;$("tools").hidden=true;$("guide").hidden=true;
  $("stage").innerHTML=`<div class="done"><h2>Xong rồi!</h2><p>${esc(p.n)} · khoảng ${mins(p)} phút</p><p class="mute">Nhớ giãn cơ 5 phút và uống nước nhé.</p><button class="go" id="fin">Về trang chính</button></div>`;
@@ -662,7 +673,12 @@ function vBtn(){$("voiceBtn").textContent="Đọc góp ý: "+(CAM.voice?"bật":
 $("voiceBtn").addEventListener("click",()=>{CAM.voice=!CAM.voice;store.set("tt-voice",CAM.voice);vBtn();if(!CAM.voice)try{speechSynthesis.cancel()}catch(e){}});
 /* camera inside the workout player */
 function camToPlayer(on){CAM.inPlayer=on;const box=$("camBox");if(on){$("figP").hidden=true;$("figP").after(box)}else{$("camHome").appendChild(box);$("figP").hidden=false}}
-$("pcam").addEventListener("click",async()=>{if(CAM.inPlayer){camOff();camToPlayer(false);$("pcam").textContent="Camera chỉnh tư thế";return}camToPlayer(true);$("pcam").textContent="Tắt camera";await camOn();if(CAM.inPlayer)$("pcam").textContent="Tắt camera"});
+function setFull(v){$("player").classList.toggle("camfull",!!v);$("pfull").textContent=v?"Thu nhỏ camera":"Camera toàn màn hình";if(v){$("hTime").textContent=$("time").textContent;$("hPh").textContent=$("phase").textContent;$("hName").textContent=$("exName").textContent;$("hPause").textContent=$("pause").textContent}}
+async function camInPlayer(){camToPlayer(true);$("pcam").textContent="Tắt camera";$("pfull").hidden=false;await camOn();if(CAM.inPlayer){$("pcam").textContent="Tắt camera";if(CAM.on)setFull(true)}}
+function camOutPlayer(){camOff();camToPlayer(false);setFull(false);$("pfull").hidden=true;$("pcam").textContent="Camera chỉnh tư thế"}
+$("pcam").addEventListener("click",()=>{if(CAM.inPlayer)camOutPlayer();else camInPlayer()});
+$("pfull").addEventListener("click",()=>setFull(!$("player").classList.contains("camfull")));
+$("hMin").addEventListener("click",()=>setFull(false));$("hPause").addEventListener("click",()=>{$("pause").click();$("hPause").textContent=$("pause").textContent});$("hSkip").addEventListener("click",()=>$("skip").click());
 }
 </script>
 </body>
