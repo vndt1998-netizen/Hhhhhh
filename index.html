@@ -583,7 +583,8 @@ let VV=null;function viVoice(){try{const vs=speechSynthesis.getVoices();VV=vs.fi
 try{viVoice();speechSynthesis.onvoiceschanged=viVoice}catch(e){}
 function say(msg,force){if(!CAM.voice||!window.speechSynthesis||!msg)return;try{const u=new SpeechSynthesisUtterance(msg);u.lang="vi-VN";if(VV)u.voice=VV;u.rate=1.05;
  if(MU.out){try{MU.out.gain.setTargetAtTime(.15,ac.currentTime,.1)}catch(e){}}u.onend=u.onerror=()=>{if(MU.out)try{MU.out.gain.setTargetAtTime(.55,ac.currentTime,.2)}catch(e){}};
- speechSynthesis.cancel();speechSynthesis.speak(u);CAM.said=msg;CAM.lastSay=performance.now()}catch(e){}}
+ CAM.said=msg;CAM.lastSay=performance.now();CAM.busy=1;u.addEventListener("end",()=>CAM.busy=0);u.addEventListener("error",()=>CAM.busy=0);setTimeout(()=>CAM.busy=0,4000);
+ setTimeout(()=>{try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},0)}catch(e){}}
 function unlockSay(){try{if(window.speechSynthesis&&!CAM.unlocked){const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u);CAM.unlocked=1}}catch(e){}}
 function setUI(stat,cls,msg){const s=$("cStat");s.textContent=stat;s.className="pill "+cls;$("cMsg").textContent=msg;CAM.msg=msg;
  if(msg&&cls==="bad"){const now=performance.now();if(msg!==CAM.said?now-CAM.lastSay>2500:now-CAM.lastSay>6000)say(msg)}}
@@ -637,7 +638,7 @@ let lastTs=0;
 function camLoop(){if(!CAM.on)return;const v=$("vid");
  if(v.readyState>=2&&CAM.lm){let ts=performance.now();if(ts<=lastTs)ts=lastTs+1;lastTs=ts;
   try{const r=CAM.lm.detectForVideo(v,ts);const L=r.landmarks&&r.landmarks[0];evalPose(L,v.videoWidth,v.videoHeight);drawSk(L)}catch(e){}}
- CAM.raf=requestAnimationFrame(camLoop)}
+ CAM.raf=requestAnimationFrame(()=>setTimeout(camLoop,CAM.busy?180:70))}
 async function loadModel(){if(CAM.lm)return;setUI("Đang tải","wait","Đang tải mô hình nhận diện tư thế (lần đầu khoảng 5–10 giây)…");
  const m=await import(MP+"/vision_bundle.mjs");const fs=await m.FilesetResolver.forVisionTasks(MP+"/wasm");
  const opt=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:"VIDEO",numPoses:1});
@@ -646,7 +647,7 @@ const INAPP=/FBAN|FBAV|FB_IAB|Instagram|Zalo|Line\/|Messenger|MicroMessenger|Tik
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 async function camOn(){if(CAM.on)return;$("camBtn").disabled=true;$("idle").textContent="Đang mở camera…";
  try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("Trình duyệt này không hỗ trợ camera, hoặc trang chưa mở qua https.");
-  CAM.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false});
+  CAM.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:480},height:{ideal:360}},audio:false});
   const v=$("vid");v.srcObject=CAM.stream;await v.play();$("idle").hidden=true;
   await loadModel();CAM.on=true;$("camBtn").textContent="Tắt camera";$("pcam")&&($("pcam").textContent="Tắt camera");camLoop();
  }catch(e){camOff();$("idle").hidden=false;const nm=(e&&e.name)||"Lỗi";const tip=INAPP?" Bạn đang mở trang trong trình duyệt của một app khác (Facebook, Zalo, Claude…), trình duyệt này chặn camera. Bấm ⋯ hoặc biểu tượng chia sẻ → Mở bằng Safari/Chrome.":IOS?" Trên iPhone: bấm aA (hoặc biểu tượng bên trái thanh địa chỉ) → Cài đặt trang web → Camera → Cho phép, rồi tải lại trang. Nếu dùng Chrome: Cài đặt iPhone → Chrome → bật Camera.":" Bấm biểu tượng ổ khóa cạnh địa chỉ web → Quyền → Camera → Cho phép, rồi tải lại trang.";
