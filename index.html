@@ -153,7 +153,7 @@ svg.fig{width:100%;height:auto;display:block;background:#1d1419;border-radius:va
   <button class="go" id="vpDone" style="width:calc(100% - 32px);margin:0 16px">Hoàn thành buổi tập</button>
 </div>
 <div id="player" hidden>
-  <div class="ptop"><div><button id="quit">Thoát</button><button id="mus">Nhạc: bật</button></div><span id="pos"></span></div>
+  <div class="ptop"><div><button id="quit">Thoát</button><button id="mus">Nhạc: bật</button><button id="vox">Giọng đọc: bật</button></div><span id="pos"></span></div>
   <div class="bar"><i id="prog"></i></div>
   <div class="stage" id="stage">
     <div class="phase" id="phase">Chuẩn bị</div>
@@ -470,7 +470,7 @@ function loop(){if(paused)return;left=Math.max(0,end-Date.now());const st=steps[
  if(sec<=3&&sec>0&&sec!==lastBeep){lastBeep=sec;beep(660,.12)}
  if(left<=0){const nx=steps[idx+1];
   if(st.k!=="work"&&CAM.on&&CAM.inPlayer&&nx&&nx.k==="work"&&!poseReady()&&(st.ext||0)<6){st.ext=(st.ext||0)+1;st.d+=10;end=Date.now()+10000;lastBeep=-1;
-   $("phase").textContent="Chưa vào tư thế · +10 giây";beep(440,.25);if(CAM.voice&&window.speechSynthesis){try{const u=new SpeechSynthesisUtterance("Chưa vào tư thế, thêm 10 giây");u.lang="vi-VN";speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}return}
+   $("phase").textContent="Chưa vào tư thế · +10 giây";beep(440,.25);say("Chưa vào tư thế, thêm 10 giây. "+RHINT[rtype(nx.e)],1);return}
   return go(idx+1)}}
 function poseReady(){return performance.now()-(CAM.readyAt||0)<900}
 async function start(res){if(res&&res.p){plan=res.p;$("work").value=res.w;$("rest").value=res.r;drawPlans()}const p=PLANS.find(x=>x.id===plan);if(p.vid&&!res){openVid(p);return}steps=build(p);paused=false;$("pause").textContent="Tạm dừng";
@@ -496,7 +496,10 @@ function openVid(p){$("vpName").textContent=p.n;$("vpFrame").innerHTML=`<iframe 
 function closeVid(){$("vp").hidden=true;$("vpFrame").innerHTML="";try{lock&&lock.release()}catch(e){}lock=null}
 $("vpQuit").addEventListener("click",closeVid);
 $("vpDone").addEventListener("click",()=>{const p=PLANS.find(x=>x.id===plan);const hh=store.get("tt-hist",[]);hh.push({t:Date.now(),p:p.id,m:p.min});store.set("tt-hist",hh.slice(-200));week();closeVid();$("today").insertAdjacentHTML("beforeend",'<p style="color:var(--rest);margin-top:8px">Đã ghi nhận buổi tập hôm nay.</p>')});
-$("start").addEventListener("click",()=>start());drawResume();
+$("start").addEventListener("click",()=>start());
+$("start").addEventListener("click",unlockSay);$("resume").addEventListener("click",unlockSay);$("pcam").addEventListener("click",unlockSay);
+function voxBtn(){$("vox").textContent="Giọng đọc: "+(CAM.voice?"bật":"tắt")}
+$("vox").addEventListener("click",()=>{CAM.voice=!CAM.voice;store.set("tt-voice",CAM.voice);voxBtn();if(!CAM.voice)try{speechSynthesis.cancel()}catch(e){}else{unlockSay();say("Đã bật giọng đọc",1)}});drawResume();
 $("bpm").value=String(MU.bpm);$("bpm").addEventListener("change",()=>{MU.bpm=+$("bpm").value;store.set("tt-bpm",MU.bpm)});
 $("mus").addEventListener("click",()=>{if(!MU.bpm){MU.bpm=120;$("bpm").value="120";store.set("tt-bpm",120)}MU.on=!MU.on;mBtn();if(MU.on&&!paused)mStart();else mStop()});
 $("quit").addEventListener("click",stop);
@@ -576,8 +579,14 @@ const RULES={
 };
 const NAMES={sh:"vai",el:"khuỷu tay",wr:"cổ tay",hip:"hông",kn:"đầu gối",an:"cổ chân"};
 function curEx(){return CAM.inPlayer&&steps[idx]?steps[idx].e:$("pcEx").value}
+let VV=null;function viVoice(){try{const vs=speechSynthesis.getVoices();VV=vs.find(v=>/^vi/i.test(v.lang))||null}catch(e){}}
+try{viVoice();speechSynthesis.onvoiceschanged=viVoice}catch(e){}
+function say(msg,force){if(!CAM.voice||!window.speechSynthesis||!msg)return;try{const u=new SpeechSynthesisUtterance(msg);u.lang="vi-VN";if(VV)u.voice=VV;u.rate=1.05;
+ if(MU.out){try{MU.out.gain.setTargetAtTime(.15,ac.currentTime,.1)}catch(e){}}u.onend=u.onerror=()=>{if(MU.out)try{MU.out.gain.setTargetAtTime(.55,ac.currentTime,.2)}catch(e){}};
+ speechSynthesis.cancel();speechSynthesis.speak(u);CAM.said=msg;CAM.lastSay=performance.now()}catch(e){}}
+function unlockSay(){try{if(window.speechSynthesis&&!CAM.unlocked){const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u);CAM.unlocked=1}}catch(e){}}
 function setUI(stat,cls,msg){const s=$("cStat");s.textContent=stat;s.className="pill "+cls;$("cMsg").textContent=msg;CAM.msg=msg;
- if(CAM.voice&&msg&&cls==="bad"&&msg!==CAM.said&&performance.now()-CAM.lastSay>3500&&window.speechSynthesis){try{const u=new SpeechSynthesisUtterance(msg);u.lang="vi-VN";u.rate=1.05;speechSynthesis.cancel();speechSynthesis.speak(u);CAM.said=msg;CAM.lastSay=performance.now()}catch(e){}}}
+ if(msg&&cls==="bad"){const now=performance.now();if(msg!==CAM.said?now-CAM.lastSay>2500:now-CAM.lastSay>6000)say(msg)}}
 const RT={stand:["db_ohx","db_lat","squat","sumo","rlunge","rdl","lateralwalk","ohext","pushdown","tkick","pullapart","stepjack","walltwist","vacuum"],flat:["bridge","hipthrust","clamshell","legraise","deadbug","plank","climber","kickback","hydrant"],kneel:["kneelthrust"],seat:["seatext","dip"],wall:["wallsit"],any:["wu_march","wu_arm","wu_hip","wu_swing","wu_catcow","st_tri","st_cross","st_quad","st_ham","st_pig","st_f4","st_but","st_hip","st_kid"]};
 const RHINT={any:"Vào tư thế như hình mẫu",stand:"Đứng thẳng, thấy toàn thân trong khung",flat:"Nằm hoặc chống xuống sàn, nghiêng người với camera",kneel:"Quỳ thẳng trên hai gối",seat:"Ngồi lên ghế, nghiêng người với camera",wall:"Dựa lưng vào tường, hạ xuống tới khi gối gần 90 độ"};
 function rtype(k){for(const t in RT)if(RT[t].includes(k))return t;return "stand"}
@@ -588,10 +597,10 @@ function inPose(j,t){const ln=j.lean(),kn=j.kneeA(),hp=j.hipA();
  if(t==="seat")return ln<40&&hp<130&&kn<150;
  if(t==="wall")return ln<30&&kn<118;return true}
 function inWork(){return CAM.inPlayer&&steps[idx]&&steps[idx].k==="work"}
-function autoStop(msg){if(paused)return;CAM.auto=true;CAM.okSince=0;setPause(true);$("phase").textContent=msg;$("phase").classList.add("rest");beep(330,.3)}
+function autoStop(msg,sp){if(paused)return;say(sp||msg.replace("Tạm dừng · ","Tạm dừng, "),1);CAM.auto=true;CAM.okSince=0;setPause(true);$("phase").textContent=msg;$("phase").classList.add("rest");beep(330,.3)}
 function autoGuard(issue){if(!inWork())return;const now=performance.now();
- if(issue){CAM.okSince=0;if(!paused)autoStop("Tạm dừng · sửa tư thế")}
- else if(CAM.auto&&paused){if(!CAM.okSince)CAM.okSince=now;if(now-CAM.okSince>1200){CAM.auto=false;setPause(false);show()}}}
+ if(issue){CAM.okSince=0;if(!paused)autoStop("Tạm dừng · sửa tư thế","Tạm dừng. "+issue)}
+ else if(CAM.auto&&paused){if(!CAM.okSince)CAM.okSince=now;if(now-CAM.okSince>1200){CAM.auto=false;setPause(false);show();say("Tốt rồi, tập tiếp",1)}}}
 function lostGuard(){if(!inWork())return;CAM.lost=(CAM.lost||0)+1;CAM.okSince=0;if(CAM.lost>20&&!paused)autoStop("Tạm dừng · không thấy bạn trong khung")}
 function evalPose(L,W,H){const k=curEx(),R=RULES[k]||{need:[],checks:[]};
  const stp=CAM.inPlayer&&steps[idx];
@@ -646,6 +655,7 @@ async function camOn(){if(CAM.on)return;$("camBtn").disabled=true;$("idle").text
 function camOff(){CAM.on=false;cancelAnimationFrame(CAM.raf);if(CAM.stream)CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null;$("vid").srcObject=null;
  const c=$("cv");c.getContext("2d").clearRect(0,0,c.width,c.height);$("idle").hidden=false;$("idle").textContent='Bấm "Bật camera" để bắt đầu.';
  $("camBtn").textContent="Bật camera";$("pcam")&&($("pcam").textContent="Camera chỉnh tư thế");setUI("Chưa bật","","");$("cRep").innerHTML="";try{speechSynthesis.cancel()}catch(e){}}
+voxBtn();
 $("camBtn").addEventListener("click",()=>CAM.on?camOff():camOn());
 function vBtn(){$("voiceBtn").textContent="Đọc góp ý: "+(CAM.voice?"bật":"tắt")}vBtn();
 $("voiceBtn").addEventListener("click",()=>{CAM.voice=!CAM.voice;store.set("tt-voice",CAM.voice);vBtn();if(!CAM.voice)try{speechSynthesis.cancel()}catch(e){}});
