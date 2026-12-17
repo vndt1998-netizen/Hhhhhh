@@ -448,7 +448,7 @@ function playStep(i,t){const c=PROG[Math.floor(i/16)%4],s=i%16,hi=MU.lvl>.5,six=
  if(s===0)c.slice(1).forEach(f=>tone(t,f,"triangle",.05,six*15));
  if(hi&&s%2===0)tone(t,c[1+(s/2)%3]*2,"square",.025,six*.9,2400)}
 function mTick(){if(!ac||!MU.out)return;while(MU.next<ac.currentTime+.12){playStep(MU.step,MU.next);MU.step++;MU.next+=60/MU.bpm/4}}
-function mStart(){if(!MU.on||!ac||MU.bpm===0)return;mInit();if(MU.timer)return;MU.next=ac.currentTime+.05;MU.step=0;MU.timer=setInterval(mTick,25)}
+function mStart(){if(!MU.on||!ac||MU.bpm===0)return;try{if(ac.state!=="running")ac.resume()}catch(e){}mInit();if(MU.timer)return;MU.next=ac.currentTime+.05;MU.step=0;MU.timer=setInterval(mTick,25)}
 function mStop(){clearInterval(MU.timer);MU.timer=null}
 function mBtn(){$("mus").textContent=MU.on&&MU.bpm?"Nhạc: bật":"Nhạc: tắt"}
 function beep(f,len){if(!ac)return;try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);o.start();o.stop(ac.currentTime+len)}catch(e){}}
@@ -464,7 +464,7 @@ function show(){const st=steps[idx],ex=EX[st.e],p=PLANS.find(x=>x.id===plan);
  let n=steps.slice(idx+1).find(x=>x.k==="work");$("next").textContent=n?"Sau đó: "+EX[n.e].n+(n.sd?" ("+n.sd+")":""):"Bài cuối cùng!";
  const works=steps.filter(x=>x.k==="work").length,dn=steps.slice(0,idx).filter(x=>x.k==="work").length;
  $("pos").textContent="Bài "+Math.min(dn+1,works)+"/"+works;$("prog").style.width=(dn/works*100)+"%";}
-function go(i){idx=i;if(idx>=steps.length)return finish();left=steps[idx].d*1000;end=Date.now()+left;lastBeep=-1;show();beep(steps[idx].k==="work"?880:520,.35);loop();saveProg()}
+function go(i){if(typeof CAM!=="undefined")CAM.auto=false;if(!paused)mStart();idx=i;if(idx>=steps.length)return finish();left=steps[idx].d*1000;end=Date.now()+left;lastBeep=-1;show();beep(steps[idx].k==="work"?880:520,.35);loop();saveProg()}
 function loop(){if(paused)return;left=Math.max(0,end-Date.now());const st=steps[idx],sec=Math.ceil(left/1000);
  $("time").textContent=sec;$("arc").style.strokeDashoffset=C*(1-left/(st.d*1000));
  if(sec<=3&&sec>0&&sec!==lastBeep){lastBeep=sec;beep(660,.12)}
@@ -483,7 +483,7 @@ function loop0(){$("time").textContent=Math.ceil(left/1000);$("arc").style.strok
 function saveProg(){if(!steps.length||idx>=steps.length||$("player").hidden)return;const W=steps.filter(x=>x.k==="work");store.set("tt-resume",{p:plan,i:idx,l:Math.round(paused?left:Math.max(0,end-Date.now())),w:$("work").value,r:$("rest").value,t:Date.now(),n:W.length,dn:steps.slice(0,idx).filter(x=>x.k==="work").length})}
 function drawResume(){const r=store.get("tt-resume",null),b=$("resume"),p=r&&PLANS.find(x=>x.id===r.p);if(!p||Date.now()-r.t>864e5){b.hidden=true;return}b.hidden=false;b.textContent="Tập tiếp: "+p.n+" · bài "+Math.min(r.dn+1,r.n)+"/"+r.n}
 $("resume").addEventListener("click",()=>start(store.get("tt-resume",null)));
-addEventListener("visibilitychange",()=>{if(document.hidden)saveProg()});addEventListener("pagehide",saveProg);
+addEventListener("visibilitychange",()=>{if(document.hidden)saveProg();else if(!$("player").hidden&&!paused)mStart()});addEventListener("pagehide",saveProg);
 const stageHTML=$("stage").innerHTML;
 function restoreStage(){if(!$("time")){$("stage").innerHTML=stageHTML;$("arc").style.strokeDasharray=C}}
 function stop(){saveProg();mStop();if(CAM.inPlayer){camOff();camToPlayer(false)}clearInterval(tick);tick=null;try{lock&&lock.release()}catch(e){}lock=null;$("player").hidden=true;drawResume()}
@@ -501,7 +501,7 @@ $("bpm").value=String(MU.bpm);$("bpm").addEventListener("change",()=>{MU.bpm=+$(
 $("mus").addEventListener("click",()=>{if(!MU.bpm){MU.bpm=120;$("bpm").value="120";store.set("tt-bpm",120)}MU.on=!MU.on;mBtn();if(MU.on&&!paused)mStart();else mStop()});
 $("quit").addEventListener("click",stop);
 function setPause(v){if(!steps.length||paused===v)return;paused=v;if(paused){mStop();left=Math.max(0,end-Date.now());$("pause").textContent="Tiếp tục"}else{mStart();end=Date.now()+left;$("pause").textContent="Tạm dừng"}saveProg()}
-$("pause").addEventListener("click",()=>setPause(!paused));
+$("pause").addEventListener("click",()=>{CAM.auto=false;setPause(!paused)});
 let gWasPaused=false;
 function openGuide(){const st=steps[idx];if(!st)return;const k=st.e,e=EX[k];gWasPaused=paused;setPause(true);
  $("gName").textContent=e.n;$("gRep").textContent=(st.sd?st.sd[0].toUpperCase()+st.sd.slice(1)+" · ":"")+"Mục tiêu "+e.rep;$("gFig").dataset.ex=k;
@@ -587,6 +587,12 @@ function inPose(j,t){const ln=j.lean(),kn=j.kneeA(),hp=j.hipA();
  if(t==="kneel")return ln<40&&kn<130;
  if(t==="seat")return ln<40&&hp<130&&kn<150;
  if(t==="wall")return ln<30&&kn<118;return true}
+function inWork(){return CAM.inPlayer&&steps[idx]&&steps[idx].k==="work"}
+function autoStop(msg){if(paused)return;CAM.auto=true;CAM.okSince=0;setPause(true);$("phase").textContent=msg;$("phase").classList.add("rest");beep(330,.3)}
+function autoGuard(issue){if(!inWork())return;const now=performance.now();
+ if(issue){CAM.okSince=0;if(!paused)autoStop("Tạm dừng · sửa tư thế")}
+ else if(CAM.auto&&paused){if(!CAM.okSince)CAM.okSince=now;if(now-CAM.okSince>1200){CAM.auto=false;setPause(false);show()}}}
+function lostGuard(){if(!inWork())return;CAM.lost=(CAM.lost||0)+1;CAM.okSince=0;if(CAM.lost>20&&!paused)autoStop("Tạm dừng · không thấy bạn trong khung")}
 function evalPose(L,W,H){const k=curEx(),R=RULES[k]||{need:[],checks:[]};
  const stp=CAM.inPlayer&&steps[idx];
  if(stp&&stp.k!=="work"){CAM.cur=null;$("cRep").innerHTML="";const t=rtype(k);
@@ -597,11 +603,12 @@ function evalPose(L,W,H){const k=curEx(),R=RULES[k]||{need:[],checks:[]};
   if(inPose(j,t)){CAM.readyAt=performance.now();return setUI("Đã vào tư thế","ok","Sẵn sàng cho "+EX[k].n)}
   return setUI("Chưa vào tư thế","wait",RHINT[t])}
  if(k!==CAM.cur){CAM.cur=k;CAM.n=0;CAM.st="up";CAM.dip=false;CAM.hold=0;CAM.cnt={};CAM.said=""}
- if(!L){$("cRep").innerHTML="";return setUI("Không thấy người","wait","Đứng vào khung hình, lùi xa để thấy toàn thân")}
+ if(!L){lostGuard();$("cRep").innerHTML="";return setUI("Không thấy người","wait","Đứng vào khung hình, lùi xa để thấy toàn thân")}
  const j=J(L,W,H);
  const miss=R.need.filter(n=>j.v(j.S[n])<=.5);
- if(miss.length)return setUI("Chưa thấy rõ","wait","Chưa thấy rõ "+miss.map(n=>NAMES[n]).join(", ")+". Lùi xa hoặc xoay người cho camera thấy");
+ if(miss.length){lostGuard();return setUI("Chưa thấy rõ","wait","Chưa thấy rõ "+miss.map(n=>NAMES[n]).join(", ")+". Lùi xa hoặc xoay người cho camera thấy")}
  let issue=null;R.checks.forEach((c,i)=>{const r=c(j);CAM.cnt[i]=r?(CAM.cnt[i]||0)+1:0;if(r&&CAM.cnt[i]>7&&!issue)issue=r});
+ CAM.lost=0;autoGuard(issue);
  const now=performance.now();
  if(R.m){const val=R.m(j);
   if(CAM.st==="up"&&val<R.up)CAM.dip=true;
