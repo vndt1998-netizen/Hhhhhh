@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tập múa</title>
+<meta name="claude:search" content="Ứng dụng tập múa, tập nhảy theo video mẫu. Người dùng chọn một video, app nghe nhạc để tìm nhịp, chia thành từng đoạn 8 nhịp và vẽ dáng của mỗi nhịp bằng hình nộm. Khi tập, camera nhận ra tay chân, so với bài mẫu, đếm nhịp thành tiếng và góp ý sửa động tác. Giao diện hồng sen, có bài thử sẵn, giống game nhảy hoặc gương tập có giáo viên.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0812);--ink:light-dark(#360a1e,#ffe9f0);--mute:light-dark(#7a4a5d,#d9a9bb);--sen:light-dark(#ff9dba,#7b1c42);--line:light-dark(#f6d3de,#4a1a2e);--soft:light-dark(#fff0f4,#2c0f1c);--sang:#ffd23f;--dam:#360a1e;--L:light-dark(#fff,#ffb6cc);--ok:#4fe3c1;--sua:#ff9a3c;--r:16px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Lexend,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.12;font-weight:800;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:46px;padding:10px 16px;background:var(--soft);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--sang);outline-offset:2px}
+.chinh{background:var(--dam);color:#fff}.w{max-width:1200px;margin:0 auto;padding-inline:max(16px,3vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.san{background:var(--sen);padding-block:14px 30px}
+.dau{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.dau h1{font-size:30px;flex:1}
+.dau button{background:var(--bg)}claude-header:not(:defined){display:none}
+.hai{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(18px,3vw,44px);align-items:stretch}
+#stage{position:relative;border-radius:24px;overflow:hidden;background:light-dark(#ffb9ce,#5c1231);height:clamp(340px,62vh,600px)}
+#stage video,#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#stage video{object-fit:contain;background:#12040b}
+#stage.lat video{transform:scaleX(-1)}
+#stage.nom video{opacity:0}
+.ben{display:flex;flex-direction:column;gap:14px;justify-content:space-between}
+.ten{display:flex;justify-content:space-between;gap:12px;align-items:end}
+.ten h2{font-size:clamp(24px,3vw,34px);overflow-wrap:anywhere}
+.ten p{margin-top:4px}
+#so{font-size:clamp(110px,15vw,190px);line-height:.8;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink);flex:none;min-width:.62em;text-align:right}
+#ta{min-height:3em;font-size:18px}
+.nhip{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.nhip i{font-style:normal;font-weight:800;font-size:20px;text-align:center;padding:9px 0;border-radius:12px;background:light-dark(rgba(255,255,255,.45),rgba(255,255,255,.1))}
+.nhip i.on{background:var(--sang);color:var(--dam)}
+.dk{display:flex;flex-wrap:wrap;gap:8px}
+.dk button{background:light-dark(#fff,rgba(255,255,255,.12))}
+.dk button[aria-pressed=true]:not(.seg *){background:var(--dam);color:#fff}.dk button.chinh{background:var(--dam);min-width:7.4em}
+.seg{display:inline-flex;border-radius:14px;overflow:hidden;background:light-dark(#fff,rgba(255,255,255,.12))}
+.seg button{border-radius:0;background:none;padding-inline:14px}
+.seg button[aria-pressed=true]{background:var(--dam);color:#fff}
+#tapcam{background:var(--sang);color:var(--dam);font-size:21px;font-weight:800;min-height:64px;width:100%}
+.ph{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between}
+.ph button{background:none;text-decoration:underline;text-underline-offset:4px;padding-inline:0}
+@media(max-width:760px){.hai{grid-template-columns:minmax(0,1fr)}#stage{height:46vh;min-height:300px}.ten{align-items:center}.dau h1{font-size:26px}}
+</style>
+<section class="san"><div class="w">
+  <header class="dau"><h1>Tập múa</h1><button id="them">Thêm bài mẫu</button><claude-header></claude-header></header>
+  <input type="file" id="file" accept="video/*,audio/*" hidden>
+  <div class="hai">
+    <div id="home"><div id="stage" class="nom"><video id="v" playsinline webkit-playsinline preload="auto"></video><canvas id="vc" role="img" aria-label="Hình bài mẫu"></canvas></div></div>
+    <div class="ben">
+      <div class="ten"><div><h2 id="ten">Bài thử làm quen</h2><p id="tt"></p></div><div id="so" aria-hidden="true">1</div></div>
+      <p id="ta" aria-live="off"></p>
+      <div class="nhip" id="row"></div>
+      <div class="dk"><button class="chinh" id="play">Phát mẫu</button><div class="seg" id="sp" role="group" aria-label="Tốc độ"><button data-v="0.5">50%</button><button data-v="0.75">75%</button><button data-v="1">100%</button></div><button id="lat" aria-pressed="false">Lật gương</button><button id="xuong" aria-pressed="false">Khung xương</button></div>
+      <button id="tapcam">Bật camera và tập</button>
+      <div class="ph"><span id="chonTxt"></span><button id="khongcam">Tập không camera</button></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.khoi{padding-block:34px 6px}.khoi>.w>h2,.kho h2{font-size:28px;margin-bottom:6px}
+.khoi p.g{color:var(--mute);max-width:62ch}
+.cau{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:center;padding:14px 0;border-top:2px solid var(--line)}
+.cau:first-child{border-top:0}
+.cau label,.cau .t{white-space:nowrap}.cau label{display:flex;gap:10px;align-items:center;font-weight:800;font-size:20px;cursor:pointer;min-height:44px}
+.cau input{width:24px;height:24px;accent-color:#d92f68;flex:none}
+.cau .d{font-size:16px;color:var(--mute)}
+.cau .t{padding:6px 12px;min-height:44px;font-size:16px}
+.hinh{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.hinh button{padding:4px 2px 6px;border-radius:14px;background:var(--soft);display:grid;justify-items:center;font-weight:800;font-size:18px;color:var(--ink)}
+.hinh button.on{background:var(--sang);color:var(--dam)}
+.hinh svg{width:100%;height:auto;max-height:120px;display:block}
+.hinh path{fill:none;stroke:light-dark(#360a1e,#ffe9f0);stroke-linecap:round;stroke-linejoin:round}.hinh circle{fill:light-dark(#360a1e,#ffe9f0)}.hinh .pl{fill:light-dark(#360a1e,#ffe9f0)}
+.hinh .armL,.hinh .legL{stroke:light-dark(#d6245f,#ff7fa8)}.hinh .on .armR,.hinh .on .legR,.hinh .on .body{stroke:#360a1e}.hinh .on .body{fill:#360a1e}.hinh .on path.body:not(.pl){fill:none}
+.cg{display:inline-flex;align-items:center;gap:8px}.cg::before{content:"";width:22px;height:9px;border-radius:9px;background:light-dark(#d6245f,#ff7fa8)}
+@media(max-width:760px){.cau{grid-template-columns:minmax(0,1fr);gap:8px}.cau .k{display:flex;justify-content:space-between;align-items:center;gap:10px}.hinh{grid-template-columns:repeat(4,minmax(0,1fr))}.hinh svg{max-height:104px}}
+</style>
+<section class="khoi"><div class="w">
+  <h2>Từng đoạn 8 nhịp</h2>
+  <p class="g">Bấm một hình để xem đúng nhịp đó. Đánh dấu những đoạn muốn tập. <span class="cg">là tay chân bên trái của bạn khi đứng nhìn màn hình như soi gương.</span></p>
+  <div id="bang"></div>
+</div></section>
+
+<style>
+.doi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 48px}
+.hang{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;align-items:center;padding:10px 0;border-bottom:2px solid var(--line)}
+.hang .seg{background:var(--soft)}
+.doi h3{font-size:21px;margin-bottom:6px}
+.doi .dk button{background:var(--soft)}
+.doi .dk{margin-top:10px}
+@media(max-width:860px){.doi{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.hang{grid-template-columns:minmax(0,1fr)}.hang .seg button{flex:1}}
+.kho{background:var(--sen);margin-top:36px;padding-block:30px 48px}
+#ds{display:grid;gap:8px;margin:12px 0 22px}
+.bai{display:flex;gap:10px;align-items:center}
+.bai button:first-child{flex:1;text-align:left;background:var(--bg);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bai button[aria-current=true]{box-shadow:inset 0 0 0 3px var(--dam)}
+.bai span{font-weight:400}
+.meo{margin:0;padding-left:1em;list-style-type:"-  ";max-width:66ch;display:grid;gap:6px}
+</style>
+<section class="khoi"><div class="w doi">
+  <div><h3>Cách tập</h3>
+    <div class="hang"><span>Kiểu tập</span><div class="seg" id="kieu"><button data-v="doan">Lặp từng đoạn</button><button data-v="lien">Liền một mạch</button></div></div>
+    <div class="hang" id="hLap"><span>Mỗi đoạn lặp tối đa</span><div class="seg" id="lap"><button data-v="1">1</button><button data-v="2">2</button><button data-v="4">4</button><button data-v="8">8</button></div></div>
+    <div class="hang"><span>Đếm nhịp bằng</span><div class="seg" id="dem"><button data-v="voice">Giọng</button><button data-v="tick">Tiếng gõ</button><button data-v="off">Tắt</button></div></div>
+    <div class="hang"><span>Đọc góp ý</span><div class="seg" id="gop"><button data-v="1">Bật</button><button data-v="0">Tắt</button></div></div>
+  </div>
+  <div><h3>Chỉnh nhịp đếm</h3>
+    <p style="color:var(--mute)">Máy đoán nhịp 1 đúng phần lớn, nhưng có bài sẽ lệch. Phát mẫu rồi sửa tại đây.</p>
+    <div class="dk"><button id="n1">Chỗ này là nhịp 1</button><button id="nl">Lùi 1 nhịp</button><button id="nt">Tới 1 nhịp</button><button id="nx2">Đếm nhanh gấp đôi</button><button id="nd2">Đếm chậm một nửa</button><button id="ns">Đếm sớm hơn chút</button><button id="nm">Đếm muộn hơn chút</button></div>
+    <div class="dk"><button id="go" class="chinh" style="min-height:64px;flex:1;background:var(--dam)">Gõ theo nhạc để đặt nhịp</button></div>
+    <p id="goTxt" style="margin-top:8px;color:var(--mute)">Bấm đều tay theo nhạc ít nhất 8 lần, lần đầu là nhịp 1.</p>
+  </div>
+</div></section>
+
+<section class="kho"><div class="w">
+  <h2>Bài của bạn</h2>
+  <div id="ds"></div>
+  <h2 style="font-size:22px">Chọn video mẫu thế nào để máy đọc đúng</h2>
+  <ul class="meo"><li>Video đã tải về máy, thấy trọn người từ đầu tới chân, một người múa.</li><li>Máy quay đứng yên, nhạc rõ, dài dưới 5 phút.</li><li>Người mẫu quay mặt hay quay lưng đều được. Bạn cứ tập theo hướng thấy trên màn hình như soi gương.</li><li>Video và hình camera chỉ xử lý trên máy bạn, không gửi đi đâu.</li></ul>
+  <p style="margin-top:20px;font-size:16px">Nhận dáng người: MediaPipe. Giọng đọc: Piper, dữ liệu VAIS-1000 (CC BY 4.0). Nhạc bài thử tự soạn.</p>
+</div></section>
+
+<style>
+.phu{position:fixed;inset:0;z-index:20;background:#1d0812;color:#ffe9f0;display:flex;flex-direction:column}
+#pt{align-items:center;justify-content:center;padding:20px;gap:16px;overflow:auto}
+#pt .o{position:relative;width:min(100%,520px);height:min(52vh,520px);background:#0d0308;border-radius:20px;overflow:hidden}
+#pt video,#pt canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#pt .tx{width:min(100%,520px);display:grid;gap:10px}
+.tien{height:14px;border-radius:9px;background:#4a1a2e;overflow:hidden}.tien i{display:block;height:100%;width:0;background:var(--sang)}
+.phu button{background:rgba(255,255,255,.14);color:#fff}.phu button.vang{background:var(--sang);color:var(--dam);font-weight:800}
+#tb{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:40;background:var(--dam);color:#fff;border:2px solid var(--sang);border-radius:16px;padding:12px 18px;width:max-content;max-width:min(92vw,560px)}
+</style>
+<div class="phu" id="pt" hidden>
+  <div class="o"><video id="pv" playsinline webkit-playsinline muted></video><canvas id="pc"></canvas></div>
+  <div class="tx"><h2 id="ptH" style="font-size:26px">Đang nghe nhạc</h2><p id="ptP"></p><div class="tien"><i id="ptB"></i></div>
+  <div class="dk"><button id="ptS">Bỏ qua, chỉ đếm nhịp</button><button id="ptX">Hủy</button></div></div>
+</div>
+
+<style>
+#tap{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));gap:8px;overflow:hidden}
+.tr{display:flex;gap:8px;align-items:center}.tr p{flex:1;text-align:center;font-weight:600;line-height:1.2}
+.tr button,.du button{padding-inline:14px}
+.giua{flex:1;min-height:0;position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.giua .cho,.giua #stage{height:100%;min-height:0;border-radius:18px}
+.giua #cam{position:relative;border-radius:18px;overflow:hidden;background:#0d0308}
+#cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%}#cam video{object-fit:cover;transform:scaleX(-1)}
+#cam.contain video{object-fit:contain}
+#camT{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:18px;gap:14px;font-size:19px;background:rgba(13,3,8,.62)}
+#dSo{position:absolute;z-index:3;left:50%;top:10px;transform:translateX(-50%);font-size:clamp(96px,17vmin,190px);line-height:.86;font-weight:800;color:var(--sang);text-shadow:0 4px 24px rgba(0,0,0,.65);pointer-events:none;font-variant-numeric:tabular-nums}
+#dSo.cb{color:#fff}
+#diem{position:absolute;right:12px;top:10px;font-size:30px;font-weight:800;text-shadow:0 2px 10px #000}
+#gy{min-height:2.5em;display:grid;place-items:center;text-align:center;font-size:clamp(20px,3.4vmin,30px);font-weight:600;line-height:1.2;border-radius:16px;padding:8px 14px;background:#360a1e}
+#gy.sua{background:var(--sua);color:#2b0a00}#gy.ok{background:var(--ok);color:#04251d}
+.phu .nhip i{background:rgba(255,255,255,.12);transition:background .15s}.phu .nhip i.g3{background:var(--ok);color:#04251d}.phu .nhip i.g2{background:#ffe9b0;color:var(--dam)}.phu .nhip i.g1{background:var(--sua);color:#2b0a00}.phu .nhip i.on{box-shadow:0 0 0 4px var(--sang)}.phu .nhip i.on:not(.g1,.g2,.g3){background:var(--sang);color:var(--dam)}.phu .seg button[aria-pressed=true]{background:#ffe9f0;color:var(--dam)}
+.du{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+@media(orientation:portrait){.giua{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,.82fr) minmax(0,1fr)}#dSo{left:12px;top:8px;transform:none}#diem{font-size:26px}}
+.giua.to{display:block}.giua.to #cam{height:100%}.giua.to .cho{position:absolute;z-index:2;left:10px;bottom:10px;width:min(38%,300px);height:38%;box-shadow:0 6px 30px rgba(0,0,0,.6);border-radius:18px}
+.giua.mot{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#kq{position:absolute;inset:0;z-index:5;background:#1d0812;overflow:auto;padding:clamp(16px,3vw,40px)}
+#kq .w{display:grid;gap:20px}
+#kq h2{font-size:clamp(28px,4vw,40px)}
+.cot{display:grid;gap:10px}.cot div{display:grid;grid-template-columns:5.4em minmax(0,1fr) 3.4em;gap:12px;align-items:center;font-weight:600}
+.cot b{display:block;height:26px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}.cot b i{display:block;height:100%;background:var(--ok)}.cot .y b i{background:var(--sua)}
+#kq ol{margin:0;padding-left:1.3em;display:grid;gap:8px;font-size:19px}
+</style>
+<div class="phu" id="tap" hidden>
+  <div class="tr"><button id="tX">Thoát</button><p id="tP"></p><button id="tBo">Camera lớn</button></div>
+  <div class="giua" id="giua"><div class="cho" id="cho"></div>
+    <div id="cam"><video id="cv" playsinline webkit-playsinline muted></video><canvas id="cc"></canvas><div id="diem"></div><div id="camT"></div></div>
+    <div id="dSo"></div></div>
+  <div class="nhip" id="tRow"></div>
+  <div id="gy" role="status"></div>
+  <div class="du"><button id="tL">Đoạn trước</button><button id="tG" class="vang">Tạm dừng</button><button id="tN">Đoạn sau</button><div class="seg" id="tSp" role="group" aria-label="Tốc độ" style="background:rgba(255,255,255,.14)"><button data-v="0.5">50%</button><button data-v="0.75">75%</button><button data-v="1">100%</button></div></div>
+  <div id="kq" hidden></div>
+</div>
+<div id="tb" role="alert" hidden></div>
+
+<script src="js/beat.js"></script>
+<script src="js/pose.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

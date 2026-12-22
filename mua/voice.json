@@ -1,0 +1,287 @@
+{
+"onset": 0.2011,
+"clips": {
+"1": {
+"s": 0.2,
+"d": 0.211,
+"p": 0.0361,
+"t": "Một"
+},
+"2": {
+"s": 0.571,
+"d": 0.2937,
+"p": 0.0056,
+"t": "Hai"
+},
+"3": {
+"s": 1.0247,
+"d": 0.2555,
+"p": 0.0286,
+"t": "Ba"
+},
+"4": {
+"s": 1.4402,
+"d": 0.3113,
+"p": 0.0333,
+"t": "Bốn"
+},
+"5": {
+"s": 1.9115,
+"d": 0.31,
+"p": 0.0727,
+"t": "Năm"
+},
+"6": {
+"s": 2.3815,
+"d": 0.3256,
+"p": 0.0301,
+"t": "Sáu"
+},
+"7": {
+"s": 2.8671,
+"d": 0.35,
+"p": 0.0242,
+"t": "Bảy"
+},
+"8": {
+"s": 3.3771,
+"d": 0.3614,
+"p": 0.0243,
+"t": "Tám"
+},
+"armLup": {
+"s": 3.8985,
+"d": 0.894,
+"p": 0,
+"t": "Tay trái cao hơn"
+},
+"armLdown": {
+"s": 4.9524,
+"d": 1.1616,
+"p": 0,
+"t": "Hạ tay trái thấp xuống"
+},
+"armLout": {
+"s": 6.2741,
+"d": 1.1378,
+"p": 0,
+"t": "Mở tay trái rộng ra"
+},
+"armLin": {
+"s": 7.5718,
+"d": 1.2655,
+"p": 0,
+"t": "Thu tay trái vào gần người"
+},
+"armLstraight": {
+"s": 8.9973,
+"d": 0.9288,
+"p": 0,
+"t": "Duỗi thẳng tay trái"
+},
+"armLbend": {
+"s": 10.0861,
+"d": 0.9868,
+"p": 0,
+"t": "Gập khuỷu tay trái"
+},
+"legLbend": {
+"s": 11.233,
+"d": 0.8707,
+"p": 0,
+"t": "Khuỵu gối trái thêm"
+},
+"legLstraight": {
+"s": 12.2637,
+"d": 0.9752,
+"p": 0,
+"t": "Duỗi thẳng chân trái"
+},
+"legLout": {
+"s": 13.399,
+"d": 1.0333,
+"p": 0,
+"t": "Bước chân trái rộng hơn"
+},
+"legLin": {
+"s": 14.5922,
+"d": 0.7463,
+"p": 0,
+"t": "Thu chân trái lại"
+},
+"legLup": {
+"s": 15.4986,
+"d": 1.0217,
+"p": 0,
+"t": "Nhấc chân trái cao hơn"
+},
+"leanL": {
+"s": 16.6803,
+"d": 0.8591,
+"p": 0,
+"t": "Nghiêng người sang trái"
+},
+"armRup": {
+"s": 17.6994,
+"d": 0.8332,
+"p": 0,
+"t": "Tay phải cao hơn"
+},
+"armRdown": {
+"s": 18.6926,
+"d": 1.0681,
+"p": 0,
+"t": "Hạ tay phải thấp xuống"
+},
+"armRout": {
+"s": 19.9207,
+"d": 0.9868,
+"p": 0,
+"t": "Mở tay phải rộng ra"
+},
+"armRin": {
+"s": 21.0676,
+"d": 1.1958,
+"p": 0,
+"t": "Thu tay phải vào gần người"
+},
+"armRstraight": {
+"s": 22.4234,
+"d": 0.8707,
+"p": 0,
+"t": "Duỗi thẳng tay phải"
+},
+"armRbend": {
+"s": 23.4541,
+"d": 0.8475,
+"p": 0,
+"t": "Gập khuỷu tay phải"
+},
+"legRbend": {
+"s": 24.4617,
+"d": 0.8553,
+"p": 0,
+"t": "Khuỵu gối phải thêm"
+},
+"legRstraight": {
+"s": 25.477,
+"d": 0.9404,
+"p": 0,
+"t": "Duỗi thẳng chân phải"
+},
+"legRout": {
+"s": 26.5774,
+"d": 0.9636,
+"p": 0,
+"t": "Bước chân phải rộng hơn"
+},
+"legRin": {
+"s": 27.701,
+"d": 0.6502,
+"p": 0,
+"t": "Thu chân phải lại"
+},
+"legRup": {
+"s": 28.5112,
+"d": 0.9985,
+"p": 0,
+"t": "Nhấc chân phải cao hơn"
+},
+"leanR": {
+"s": 29.6697,
+"d": 0.7314,
+"p": 0,
+"t": "Nghiêng người sang phải"
+},
+"armsup": {
+"s": 30.5611,
+"d": 0.7895,
+"p": 0,
+"t": "Hai tay cao hơn"
+},
+"armsdown": {
+"s": 31.5106,
+"d": 0.8243,
+"p": 0,
+"t": "Hạ hai tay xuống"
+},
+"armsstraight": {
+"s": 32.4949,
+"d": 0.8359,
+"p": 0,
+"t": "Duỗi thẳng hai tay"
+},
+"legsbend": {
+"s": 33.4908,
+"d": 0.894,
+"p": 0,
+"t": "Khuỵu gối sâu hơn"
+},
+"upright": {
+"s": 34.5448,
+"d": 0.8122,
+"p": 0,
+"t": "Đứng thẳng người lên"
+},
+"late": {
+"s": 35.5169,
+"d": 1.7067,
+"p": 0,
+"t": "Bạn hơi chậm, vào sớm hơn một chút"
+},
+"early": {
+"s": 37.3836,
+"d": 1.3322,
+"p": 0,
+"t": "Bạn hơi nhanh, chờ đúng nhịp"
+},
+"good1": {
+"s": 38.8758,
+"d": 0.4528,
+"p": 0,
+"t": "Đúng rồi"
+},
+"good2": {
+"s": 39.4886,
+"d": 0.4876,
+"p": 0,
+"t": "Đẹp lắm"
+},
+"good3": {
+"s": 40.1362,
+"d": 0.9752,
+"p": 0,
+"t": "Tốt, giữ nhịp nhé"
+},
+"back": {
+"s": 41.2714,
+"d": 1.5049,
+"p": 0,
+"t": "Lùi ra xa để thấy toàn thân"
+},
+"ready": {
+"s": 42.9363,
+"d": 0.3831,
+"p": 0,
+"t": "Chuẩn bị"
+},
+"again": {
+"s": 43.4794,
+"d": 0.6618,
+"p": 0,
+"t": "Làm lại nhé"
+},
+"next": {
+"s": 44.3012,
+"d": 1.404,
+"p": 0,
+"t": "Tốt rồi, sang đoạn tiếp theo"
+},
+"done": {
+"s": 45.8652,
+"d": 1.3816,
+"p": 0,
+"t": "Xong bài rồi. Xem kết quả nhé"
+}
+}
+}
