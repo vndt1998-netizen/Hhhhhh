@@ -2,712 +2,212 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tập tại nhà</title>
-<meta name="claude:search" content="Ứng dụng tập thể dục tại nhà giao diện tối: chọn giáo án, bấm bắt đầu và đồng hồ đếm giờ tập, giờ nghỉ cho từng bài, kèm gợi ý tư thế đúng. Có thư viện bài tập với dây kháng lực và không dụng cụ, lọc theo mông, đùi, tay, bụng. Mỗi bài có hình người chuyển động minh họa, nhạc nền theo beat, và camera nhận diện khung xương để đếm số lần và nhắc sửa tư thế trực tiếp. Giống app hẹn giờ tập HIIT hoặc huấn luyện viên cá nhân.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;800&display=swap" rel="stylesheet">
+<meta name="claude:search" content="Ứng dụng tập thể dục tại nhà, giao diện tối. Mỗi ngày có sẵn một bài theo lịch tuần, bấm bắt đầu là có khởi động, bài chính, giãn cơ với đồng hồ đếm giờ và nhạc nền. Camera nhận diện tư thế, nhắc bằng giọng tiếng Việt và tự dừng khi sai. Có thư viện bài tập với dây kháng lực và tạ 1kg, kèm hình mẫu và video.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#160f14">
 <style>
-:root{color-scheme:dark;--bg:#160f14;--card:#241820;--line:#3d2a35;--ink:#fbeee9;--mute:#cdb3b9;--acc:#ff5b45;--rest:#ffb36b;--r:18px}
+@font-face{font-family:BV;font-weight:800;font-display:swap;src:url(f-viet.woff2) format("woff2");unicode-range:U+102-103,U+110-111,U+128-129,U+168-169,U+1A0-1A1,U+1AF-1B0,U+300-301,U+303-304,U+308-309,U+323,U+329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:BV;font-weight:800;font-display:swap;src:url(f-latin.woff2) format("woff2");unicode-range:U+0-FF,U+131,U+152-153,U+2C6,U+2DA,U+2DC,U+2000-206F}
+:root{color-scheme:dark;--bg:#160f14;--card:#241820;--line:#3d2a35;--ink:#fbeee9;--mute:#d3bac0;--acc:#ff5b45;--on:#1a0b08;--rest:#ffb36b;--r:18px}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{line-height:1.1;margin:0;font-weight:800}
-button,select,input{font:inherit;color:inherit}
-button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 16px;background:var(--card);font-weight:600}
-button:focus-visible,select:focus-visible,summary:focus-visible,label:focus-within{outline:3px solid var(--rest);outline-offset:2px}
-.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+body.lock{overflow:hidden}
+h1,h2,h3,.num{font-family:BV,system-ui,sans-serif;font-weight:800;line-height:1.15;margin:0}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:10px 14px;background:var(--card);font-weight:600;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:active{opacity:.8}
+:focus-visible{outline:3px solid var(--rest);outline-offset:2px}
+a{color:var(--rest)}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
 .mute{color:var(--mute)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.go{display:block;width:100%;background:var(--acc);color:var(--on);font:800 21px/1.2 BV,system-ui,sans-serif;min-height:62px}
+.go.alt{background:var(--rest);margin-bottom:10px;font-size:18px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-header{padding:20px 0 8px}
-header .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px}
-header h1{font-size:30px}
-header h1 b{color:var(--acc)}
-.streak{font-size:14px;text-align:right}
-.streak strong{display:block;font-size:22px;color:var(--rest)}
+header.wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:18px 8px}
+header h1{font-size:30px}header b{color:var(--acc)}
+#wk{color:var(--rest);font-size:26px}
+.count{text-align:right;line-height:1.2;font-size:16px}
 nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;gap:6px;padding-block:10px}
-nav a{flex:1;text-align:center;padding:10px 6px;border-radius:12px;color:var(--mute);text-decoration:none;font-weight:600;font-size:15px}
-nav a[aria-current=page]{background:var(--acc);color:#1a0b08}
-</style>
-<header><div class="wrap">
-  <h1>Tập <b>tại nhà</b></h1>
-  <div class="streak"><strong id="wk">0</strong>buổi tuần này</div>
-</div></header>
-<nav><div class="wrap">
-  <a href="#tap" data-v="tap">Tập</a>
-  <a href="#thu-vien" data-v="thu-vien">Thư viện</a>
-</div></nav>
-
-<style>
-section{padding:18px 0 48px}
-section[hidden]{display:none}
-.today{background:var(--card);border-radius:var(--r);padding:18px;margin-bottom:14px}
-.today .dow{margin:0;color:var(--rest);font-weight:700;font-size:15px}
-.today h2{font-size:28px;margin:4px 0}
-.today p{margin:0;color:var(--mute);font-size:15px}
-.more{margin-top:14px;border-top:1px solid var(--line);padding-top:6px}
-.more summary{cursor:pointer;font-weight:700;padding:10px 0;color:var(--ink)}
-.wrow{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;align-items:center;padding:6px 0;font-size:15px}
-.wrow.now span{color:var(--rest);font-weight:700}
-.wrow select{min-height:44px;font-size:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;width:100%}
-.plans{display:grid;gap:12px;margin-bottom:8px}
-.plan{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;text-align:left;background:var(--card);border:2px solid transparent;padding:16px}
-.plan[aria-pressed=true]{border-color:var(--acc)}
-.plan h3{font-size:19px}
-.plan p{margin:2px 0 0;font-size:14px;color:var(--mute);font-weight:400}
-.plan .min{font-size:22px;font-weight:800;color:var(--rest);text-align:right}
-.plan .min small{display:block;font-size:13px;color:var(--mute);font-weight:500}
-.set{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
-.set label{flex:1 1 140px;font-size:14px;color:var(--mute)}
-.set select{display:block;width:100%;margin-top:4px;min-height:44px;font-size:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
-.go{width:100%;background:var(--acc);color:#1a0b08;font-size:20px;font-weight:800;min-height:60px}
-.list{margin:18px 0 0;padding:0;list-style:none;font-size:15px}
-.list li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
-.list li span:last-child{color:var(--mute);white-space:nowrap}
-.list li.wc{color:var(--rest);font-size:14px}
-</style>
-<section id="tap" class="wrap">
-  <div id="pick">
-    <div class="today" id="today"></div>
-    <button class="go resume" id="resume" hidden></button>
-    <button class="go" id="start">Bắt đầu</button>
-    <ul class="list" id="preview"></ul>
-    <details class="more" id="moreP"><summary>Đổi bài hôm nay</summary><div class="plans" id="plans"></div></details>
-    <details class="more"><summary>Lịch tập trong tuần</summary><div id="week"></div></details>
-    <details class="more"><summary>Thời gian và nhạc</summary>
-    <div class="set">
-      <label>Thời gian mỗi bài<select id="work"><option>30</option><option>40</option><option selected>45</option><option>60</option></select></label>
-      <label>Nghỉ giữa các bài<select id="rest"><option>10</option><option selected>15</option><option>20</option><option>30</option></select></label>
-      <label>Tự bật camera khi tập<select id="autocam"><option value="1">Có, toàn màn hình</option><option value="0">Không</option></select></label>
-      <label>Chất lượng camera<select id="camres"><option value="1">Nhẹ máy (khuyên dùng)</option><option value="0">Nét hơn</option></select></label>
-      <label>Khởi động & giãn cơ<select id="wc"><option value="1">Có (khuyên dùng)</option><option value="0">Không</option></select></label>
-      <label>Chuẩn bị trước khi tập<select id="prep"><option value="10">10 giây</option><option value="20" selected>20 giây</option><option value="30">30 giây</option><option value="45">45 giây</option></select></label>
-      <label>Nhạc nền theo beat<select id="bpm"><option value="0">Tắt</option><option value="100">Chậm · 100 BPM</option><option value="120">Vừa · 120 BPM</option><option value="140">Nhanh · 140 BPM</option></select></label>
-    </div>
-    </details>
-  </div>
-</section>
-
-<style>
-#vp{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto}#vp[hidden]{display:none}.vpw iframe{width:100%;aspect-ratio:16/9;border:0;display:block;background:#000}#vpName{font-weight:700;font-size:15px}
-#player{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;overflow-y:auto}
-#player[hidden]{display:none}
-.ptop{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;gap:10px}
-.ptop span{font-size:14px;color:var(--mute)}
-.bar{height:6px;background:var(--line);margin:0 16px;border-radius:3px;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
-.stage{flex:1;display:flex;flex-direction:column;align-items:center;padding:16px;gap:10px;max-width:560px;width:100%;margin:0 auto}
-.phase{font-size:15px;font-weight:800;padding:4px 14px;border-radius:99px;background:var(--acc);color:#1a0b08}
-.phase.rest{background:var(--rest)}
-.ring{position:relative;width:min(70vw,300px);aspect-ratio:1}
-.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.ring circle{fill:none;stroke-width:14}
-.ring .bg{stroke:var(--line)}
-.ring .fg{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset .25s linear}
-.ring.rest .fg{stroke:var(--rest)}
-.ring .t{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(56px,18vw,96px);font-weight:800;font-variant-numeric:tabular-nums}
-#exName{font-size:clamp(24px,6vw,34px);text-align:center}
-#exRep{color:var(--rest);font-weight:600;margin-top:-4px}
-.cues{width:100%;background:var(--card);border-radius:var(--r);padding:14px 16px;font-size:15px}
-.cues h4{margin:0 0 6px;font-size:14px;color:var(--mute);font-weight:600}
-.cues ul{margin:0;padding-left:20px}
-.next{font-size:15px;color:var(--mute)}
-.ctl{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px;width:100%;padding:12px 16px 20px;max-width:560px;margin:0 auto}
-.ctl[hidden]{display:none}
-.ctl .main{background:var(--acc);color:#1a0b08;font-size:18px;font-weight:800;min-height:56px}
-.done{text-align:center;padding:40px 16px}
-.plus{background:transparent;border:1px solid var(--rest);color:var(--rest);border-radius:99px;font-size:15px}.plus[hidden]{display:none}
-.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:560px;margin:0 auto;padding:0 16px 18px}.tools[hidden]{display:none}.tools button{background:var(--line);font-size:15px}
-.resume{background:var(--rest)!important;margin-bottom:10px}.resume[hidden]{display:none}
-#guide{position:absolute;inset:0;z-index:3;background:var(--bg);overflow-y:auto;padding:16px 16px 32px}
-#guide[hidden]{display:none}
-#guide>*{max-width:560px;margin-left:auto;margin-right:auto}
-.gtop{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:-16px;background:var(--bg);padding:8px 0}
-.gtop h2{font-size:24px}
-.gres{background:var(--acc);color:#1a0b08;font-weight:800;flex:none}
-#guide h3{font-size:16px;color:var(--mute);margin:16px auto 6px}
-#guide ol,#guide ul{padding-left:22px;font-size:16px}
-#guide .ok li::marker{content:"✓  ";color:var(--acc)}#guide .bad li::marker{content:"✕  ";color:var(--rest)}
-#guide svg.fig{margin-top:8px;max-height:44vh}
-.clip{margin-top:12px;display:grid;gap:8px;justify-items:center}
-.clip iframe{width:100%;max-width:560px;aspect-ratio:16/9;border:0;border-radius:var(--r);background:#000}
-.clip a{color:var(--rest);font-weight:600}
-.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;width:100%}
-.duo .ring{width:100%}
-.ptop div{display:flex;gap:8px}
-svg.fig{width:100%;height:auto;display:block;background:#1d1419;border-radius:var(--r)}
-.fig polyline,.fig line{fill:none;stroke-linecap:round;stroke-linejoin:round}
-.fig .lim{stroke:var(--ink);stroke-width:4.5}.fig .far{stroke:#8d727b;stroke-width:4}
-.fig .head{fill:var(--ink)}.fig .floor{stroke:var(--line);stroke-width:2}
-.fig .band{stroke:var(--acc);stroke-width:2.5;fill:none}.fig .prop{fill:#3d2a35}
-.yt{display:inline-block;margin-top:8px;color:var(--rest);font-weight:600;font-size:15px;padding:8px 0}
-.done h2{font-size:40px;color:var(--rest)}
-</style>
-<div id="vp" hidden>
-  <div class="ptop"><button id="vpQuit">Thoát</button><span id="vpName"></span></div>
-  <div class="vpw" id="vpFrame"></div>
-  <p class="mute" style="padding:0 16px">Tập theo video. Bấm Hoàn thành khi xong để tính vào số buổi trong tuần.</p>
-  <button class="go" id="vpDone" style="width:calc(100% - 32px);margin:0 16px">Hoàn thành buổi tập</button>
-</div>
-<div id="player" hidden>
-  <div class="ptop"><div><button id="quit">Thoát</button><button id="mus">Nhạc: bật</button><button id="vox">Nhắc: giọng đọc</button></div><span id="pos"></span></div>
-  <div class="bar"><i id="prog"></i></div>
-  <div class="stage" id="stage">
-    <div class="phase" id="phase">Chuẩn bị</div>
-    <div class="duo"><svg class="fig" id="figP" data-ex="bridge" viewBox="0 -12 120 108" role="img" aria-label="Hình minh họa động tác"></svg><div class="ring" id="ring"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="arc" cx="60" cy="60" r="52"/></svg><div class="t" id="time">10</div></div></div>
-    <h2 id="exName"></h2>
-    <div id="exRep"></div>
-    <div class="cues"><h4>Giữ tư thế đúng</h4><ul id="cueList"></ul></div>
-    <div class="next" id="next"></div>
-    <button class="plus" id="plus">+15 giây chuẩn bị</button>
-  </div>
-  <div class="ctl" id="ctl"><button id="back">Lùi</button><button class="main" id="pause">Tạm dừng</button><button id="skip">Bỏ qua</button></div>
-  <div class="tools" id="tools"><button id="guideBtn">Hướng dẫn bài này</button><button id="pcam">Camera chỉnh tư thế</button><button id="pfull" hidden style="grid-column:1/-1">Camera toàn màn hình</button></div>
-  <div id="guide" hidden>
-    <div class="gtop"><h2 id="gName"></h2><button id="gClose" class="gres">Tập tiếp</button></div>
-    <p class="mute" id="gRep"></p>
-    <svg class="fig" id="gFig" data-ex="bridge" viewBox="0 -12 120 108" role="img" aria-label="Hình mẫu động tác"></svg>
-    <div id="gClip"></div>
-    <h3>Cách tập</h3><ol id="gHow"></ol>
-    <h3>Tư thế đúng</h3><ul class="ok" id="gOk"></ul>
-    <h3>Lỗi hay gặp</h3><ul class="bad" id="gBad"></ul>
-    <button id="gClose2" class="gres" style="width:100%;margin-top:16px">Tập tiếp</button>
-  </div>
-</div>
-
-<style>
-.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
-.chips button{flex:none;border-radius:99px;font-size:15px;border:1px solid var(--line);background:transparent}
-.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.lib{display:grid;gap:10px;margin-top:12px}
-details{background:var(--card);border-radius:var(--r)}
-summary{list-style:none;cursor:pointer;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+nav .wrap{display:flex;gap:6px;padding-block:8px}
+nav a{flex:1;text-align:center;padding:11px 6px;border-radius:12px;color:var(--mute);text-decoration:none;font-weight:600}
+nav a[aria-current]{background:var(--acc);color:var(--on)}
+main.wrap{padding-block:16px 60px}
+.today{background:var(--card);border-radius:var(--r);padding:18px;margin-bottom:12px}
+.today p{margin:0;color:var(--mute)}
+.today .dow{color:var(--rest);font-weight:700}
+.today h2{font-size:30px;margin:4px 0 6px}
+.list{margin:14px 0 4px;padding:0;list-style:none}
+.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.list span{color:var(--mute);text-align:right}
+.list .wc b{color:var(--rest);font-weight:600}
+.list .wc p{grid-column:1/-1;margin:0;color:var(--mute);font-size:16px}
+.more{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;list-style:none;font-weight:700;padding:15px 0;display:flex;justify-content:space-between;gap:12px}
 summary::-webkit-details-marker{display:none}
-summary h3{font-size:18px}
-summary .rp{font-size:14px;color:var(--rest);font-weight:600;text-align:right}
-.tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
-.tags span{font-size:13px;padding:2px 10px;border-radius:99px;background:var(--line);color:var(--mute)}
-.tags .band{background:rgba(255,91,69,.18);color:#ffb0a5}
-.body{padding:0 16px 16px;font-size:15px}
-.body h4{margin:12px 0 4px;font-size:14px;color:var(--mute)}
-.body ol,.body ul{margin:0;padding-left:20px}
-.body .ok li::marker{content:"✓  ";color:var(--acc)}
-.body .bad li::marker{content:"✕  ";color:var(--rest)}
-.body button{margin-top:12px;background:var(--line);width:100%}
+summary::after{content:"";flex:none;width:10px;height:10px;margin:6px 4px 0;border:solid var(--mute);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform .2s}
+details[open]>summary::after{transform:translateY(5px) rotate(225deg)}
+.plans{display:grid;gap:10px;padding-bottom:16px}
+.plan{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:left;border:2px solid transparent;padding:14px 16px;font-weight:400}
+.plan[aria-pressed=true]{border-color:var(--acc)}
+.plan h3{font-size:18px}.plan small{font-size:16px;color:var(--mute)}
+.plan .num{grid-row:1/3;grid-column:2;align-self:center;color:var(--rest);font-size:19px}
+.rows{display:grid;gap:10px;padding-bottom:16px}
+.rows label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:12px;align-items:center}
+.rows .now{color:var(--rest);font-weight:700}
+select{width:100%;min-height:48px;font-size:17px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 </style>
-<section id="thu-vien" class="wrap" hidden>
-  <div class="chips" id="areas"></div>
-  <div class="chips" id="bands" style="margin-top:6px"></div>
-  <div class="lib" id="lib"></div>
-</section>
+<header class="wrap"><h1>Tập <b>tại nhà</b></h1><div class="count"><div class="num" id="wk">0</div>buổi tuần này</div></header>
+<nav><div class="wrap"><a href="#tap">Tập</a><a href="#thu-vien">Thư viện</a></div></nav>
+
+<main id="tap" class="wrap">
+  <div class="today" id="today"></div>
+  <button class="go alt" id="resume" hidden></button>
+  <button class="go" id="start">Bắt đầu</button>
+  <ul class="list" id="preview"></ul>
+  <details class="more" id="swap"><summary>Đổi bài hôm nay</summary><div class="plans" id="plans"></div></details>
+  <details class="more"><summary>Lịch tập trong tuần</summary><div class="rows" id="week"></div></details>
+  <details class="more"><summary>Cài đặt</summary><div class="rows" id="set">
+    <label>Thời gian mỗi bài<select data-s="w"><option value="0">Theo giáo án</option><option value="30">30 giây</option><option value="40">40 giây</option><option value="45">45 giây</option><option value="60">60 giây</option></select></label>
+    <label>Nghỉ giữa các bài<select data-s="r"><option value="0">Theo giáo án</option><option value="10">10 giây</option><option value="15">15 giây</option><option value="20">20 giây</option><option value="30">30 giây</option></select></label>
+    <label>Chuẩn bị trước khi tập<select data-s="pr"><option value="10">10 giây</option><option value="20">20 giây</option><option value="30">30 giây</option><option value="45">45 giây</option></select></label>
+    <label>Khởi động và giãn cơ<select data-s="wc"><option value="1">Có</option><option value="0">Không</option></select></label>
+    <label>Tự bật camera<select data-s="cam"><option value="1">Có</option><option value="0">Không</option></select></label>
+    <label>Nhạc nền<select data-s="bpm"><option value="0">Tắt</option><option value="100">Chậm</option><option value="120">Vừa</option><option value="140">Nhanh</option></select></label>
+  </div></details>
+</main>
 
 <style>
-.pc{display:grid;gap:14px}
-.pc select{width:100%;min-height:48px;font-size:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
-.cam{position:relative;width:100%;aspect-ratio:3/4;max-height:70vh;background:#0e090c;border-radius:var(--r);overflow:hidden}
-.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-.cam .ov{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:10px;pointer-events:none}
-.cam .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-.pill{font-size:14px;font-weight:800;padding:4px 12px;border-radius:99px;background:#3d2a35}
-.pill.ok{background:var(--rest);color:#1a0b08}.pill.bad{background:var(--acc);color:#1a0b08}
-.reps{font-size:30px;font-weight:800;line-height:1;text-align:right;text-shadow:0 1px 6px #000}
-.reps small{display:block;font-size:13px;font-weight:600}
-.cmsg{font-size:17px;font-weight:700;background:rgba(14,9,12,.78);border-radius:12px;padding:8px 12px;margin:0}
-.cmsg:empty{display:none}
-.idle{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--mute)}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#camBtn{background:var(--acc);color:#1a0b08;font-weight:800}
-.res{background:var(--card);border-radius:var(--r);padding:16px;font-size:15px}
-.res h4{margin:12px 0 4px;font-size:14px;color:var(--mute)}
-.res ul{margin:0;padding-left:20px}
-.tip{font-size:14px;color:var(--mute);margin:0}
-.duo .cam{aspect-ratio:3/4}
-#player.camfull #camBox{position:fixed;inset:0;z-index:30;width:100%;height:100%;max-height:none;aspect-ratio:auto;border-radius:0}
-#player.camfull .cmsg{font-size:18px}
-.hud{display:none}
-#player.camfull .hud{display:grid;gap:10px;pointer-events:auto;padding-bottom:env(safe-area-inset-bottom)}
-.hud .ht{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;text-shadow:0 1px 8px #000}
-.hud .htime{font-size:64px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
-.hud .hname{font-size:22px;font-weight:800;line-height:1.15}
-.hud .hph{font-size:15px;color:var(--rest);font-weight:700}
-.hud .hb{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px}
-.hud button{background:rgba(22,15,20,.8)}.hud .hmain{background:var(--acc);color:#1a0b08;font-weight:800}
-.duo .cmsg{font-size:14px;padding:6px 8px}.duo .reps{font-size:22px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+.chips button{flex:none;border-radius:99px;border:1px solid var(--line);background:none}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#lib{display:grid;gap:10px;margin-top:8px}
+#lib details{scroll-margin-top:78px;background:var(--card);border-radius:var(--r);padding:0 16px}
+#lib summary h3{font-size:18px}
+#lib summary p{margin:3px 0 0;color:var(--mute);font-weight:400;font-size:16px}
+.info{padding-bottom:18px}
+.info h4{margin:16px 0 4px;color:var(--rest)}
+.info ol,.info ul{margin:0;padding-left:22px}
+.fig{display:block;width:100%;background:#1d1419;border-radius:var(--r)}
+.fig polyline,.fig line{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.fig .l{stroke:var(--ink);stroke-width:4.5}.fig .f{stroke:#8d727b;stroke-width:4}.fig .h{fill:var(--ink)}
+.fig .fl{stroke:var(--line);stroke-width:2}.fig .b{stroke:var(--acc);stroke-width:2.5;fill:none}.fig .pr{fill:var(--line)}
+.vid{position:relative;display:block;width:100%;aspect-ratio:16/9;margin-top:12px;padding:0;border-radius:var(--r);overflow:hidden;background:#0e090c}
+.vid img,.vid iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0}
+.vid span{position:absolute;left:12px;bottom:12px;background:var(--acc);color:var(--on);padding:7px 14px;border-radius:99px;font-weight:700}
+.yt{display:inline-block;padding:10px 0}
 </style>
-<section id="tu-the" class="wrap" hidden>
-  <div class="pc">
-    <div>
-      <h2 style="font-size:24px">Camera chỉnh tư thế</h2>
-      <p class="tip" style="margin-top:6px">Dựng điện thoại cách 2–3 m sao cho thấy toàn thân. Đứng nghiêng với camera cho đa số bài; đứng đối diện camera với bài bước ngang, sumo squat, kéo giãn dây, step jack.</p>
+<main id="thu-vien" class="wrap" hidden>
+  <div class="chips" id="areas"></div>
+  <div id="lib"></div>
+</main>
+
+<style>
+.full{position:fixed;inset:0;z-index:20;background:var(--bg)}
+#vp{overflow-y:auto}
+.ptop{display:flex;align-items:center;gap:8px;padding:10px 14px}
+.ptop .sp{flex:1}.ptop button,.tools button{white-space:nowrap;font-size:16px}
+#view{position:absolute;inset:0 0 calc(var(--ph,220px) - 22px);background:#0e090c;display:none}
+#view video,#view canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#ui{position:relative;height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:720px;margin:0 auto}
+.bar{height:6px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);transform-origin:0 0;transform:scaleX(0);transition:transform .3s}
+#mid{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:4px 14px}
+#pic span{display:none}
+#pic{display:block;flex:0 1 auto;min-height:0;padding:0;background:none;border-radius:var(--r);align-self:center;width:min(100%,54vh);overflow:hidden}
+#pic .fig{height:100%;max-height:100%}
+#cues{flex:none}
+#cues{margin:0;padding-left:24px}
+#stat{position:absolute;left:14px;top:4px;display:none;align-items:center;gap:10px}
+.pill{font-weight:700;padding:5px 13px;border-radius:99px;background:var(--line)}
+.pill.ok{background:var(--rest);color:var(--on)}.pill.bad{background:var(--acc);color:var(--on)}
+#reps{font-size:44px;line-height:1;text-shadow:0 1px 8px #000}
+#msg{margin:0 14px 10px;padding:12px 16px;border-radius:16px;background:rgba(22,15,20,.88);font:800 24px/1.25 BV,system-ui,sans-serif}
+#msg.bad{background:var(--acc);color:var(--on)}
+#msg:empty{display:none}
+#panel{padding:12px 14px 14px;background:var(--bg)}
+.now{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:0 12px}
+#phase{color:var(--rest);font-weight:700}
+#name{font-size:25px;margin:2px 0}
+#time{font-size:86px;line-height:.95;font-variant-numeric:tabular-nums;grid-row:1/3;grid-column:2;text-align:right;min-width:1.2em}
+#goal{margin:2px 0 0;color:var(--mute);min-height:1.5em}
+.step{height:4px;margin:8px 0 12px;border-radius:2px}
+.step i{background:var(--rest);transition:transform .25s linear}
+.ctl{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px}
+#pause{background:var(--acc);color:var(--on);font-weight:800;font-size:19px;min-height:56px}
+.tools{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:8px}
+.tools button{padding-inline:6px;background:var(--line)}
+.cam #view{display:block}
+.cam #stat{display:flex}
+.cam #cues{display:none}
+.cam #pic .fig{height:auto}
+.cam #pic{position:absolute;right:14px;top:4px;width:112px;background:rgba(36,24,32,.9);overflow:hidden}
+.cam #pic span{display:block;padding:2px 0 7px;font-size:16px}
+.cam #panel{border-radius:22px 22px 0 0}
+#mid .tools{position:absolute;right:14px;top:146px;width:112px;margin:0;grid-auto-flow:row}
+#mid .tools button{background:rgba(36,24,32,.86)}#mid #how{display:none}
+.cam #name{font-size:23px}.cam #time{font-size:76px}
+.cam #goal{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cam:not(.mini) #msg{margin-right:14px}
+.cam .ptop button{background:rgba(36,24,32,.86)}
+.cam.mini #view{inset:auto 14px auto auto;top:74px;width:112px;height:150px;border-radius:16px;overflow:hidden;z-index:2}
+.cam.mini #pic{position:static;width:min(100%,46vh);background:none;margin-top:96px}.cam.mini #pic span{display:none}
+#guide{overflow-y:auto;z-index:4}
+#guide .wrap{padding-bottom:40px}
+.gtop{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0}
+.gtop h2{font-size:23px}.gtop button{background:var(--acc);color:var(--on);font-weight:800;flex:none}
+#done{display:grid;place-content:center;text-align:center;padding:24px;gap:10px;z-index:5}
+#done h2{font-size:42px;color:var(--rest)}
+@media (max-height:700px){#cues{display:none}#time{font-size:68px}#name{font-size:22px}}
+@media (orientation:landscape) and (max-height:560px){
+  #ui{max-width:none}
+  .ptop,.bar.all{width:auto}
+  #mid{padding-right:0}#pic{width:auto;height:min(100%,46vh)}#cues{display:none}
+  #panel{width:min(58vw,520px);align-self:flex-end;padding:8px 14px 10px}.cam #panel{border-radius:22px 0 0 0}
+  #msg{width:min(58vw,492px);align-self:flex-end;font-size:20px;padding:8px 14px;margin-bottom:8px}
+  .step{margin:4px 0 8px}.ctl button,.tools button,#pause{min-height:44px;padding-block:6px}#goal{display:none}
+  .cam #view{bottom:0}.cam #pic{right:auto;left:14px;top:52px;width:100px;height:auto}
+  #mid .tools{right:auto;left:122px;top:52px;width:112px}#mid .tools button{padding:4px}
+}
+</style>
+<div id="player" class="full" hidden>
+  <div id="view"><video id="vid" playsinline muted autoplay></video><canvas id="cv"></canvas></div>
+  <div id="ui">
+    <div class="bar all"><i id="all"></i></div>
+    <div class="ptop"><button id="quit">Thoát</button><span class="sp"></span><button id="mus"></button><button id="vox"></button></div>
+    <div id="mid">
+      <button id="pic" aria-label="Xem hướng dẫn bài này"></button>
+      <ul id="cues"></ul>
+      <div id="stat"><span class="pill" id="pill"></span><b class="num" id="reps"></b></div>
     </div>
-    <select id="pcEx" aria-label="Chọn bài tập"></select>
-    <div id="camHome"><div class="cam" id="camBox">
-      <video id="vid" playsinline muted></video><canvas id="cv"></canvas>
-      <div class="idle" id="idle">Bấm "Bật camera" để bắt đầu.<br>Hình ảnh chỉ xử lý trên máy bạn, không gửi đi đâu.</div>
-      <div class="ov"><div class="top"><span class="pill" id="cStat">Chưa bật</span><div class="reps" id="cRep"></div></div><p class="cmsg" id="cMsg"></p><div class="hud"><div class="ht"><div><div class="hph" id="hPh"></div><div class="hname" id="hName"></div></div><div class="htime" id="hTime"></div></div><div class="hb"><button id="hMin">Thu nhỏ</button><button class="hmain" id="hPause">Tạm dừng</button><button id="hSkip">Bỏ qua</button></div></div></div>
-    </div></div>
-    <div class="row2"><button id="camBtn">Bật camera</button><button id="voiceBtn">Đọc góp ý: bật</button></div>
-    <div class="res"><div id="pcFig"></div>
-      <h4>Tự kiểm tra nhanh</h4><ul id="pcCues"></ul>
-      <h4>Lỗi hay gặp</h4><ul id="pcErr"></ul>
+    <p id="msg" role="status"></p>
+    <div id="panel">
+      <div class="now"><div id="phase"></div><h2 id="name"></h2><div class="num" id="time"></div></div>
+      <p id="goal"></p>
+      <div class="bar step"><i id="left"></i></div>
+      <div class="ctl"><button id="back">Lùi</button><button id="pause">Tạm dừng</button><button id="skip">Bỏ qua</button></div>
+      <div class="tools" id="tools"><button id="how">Hướng dẫn</button><button id="plus">+15 giây</button><button id="mini">Thu nhỏ</button><button id="cam">Bật camera</button></div>
     </div>
   </div>
-</section>
+  <div id="guide" class="full" hidden><div class="wrap"><div class="gtop"><h2 id="gname"></h2><button id="gclose">Tập tiếp</button></div><div class="info" id="ginfo"></div></div></div>
+  <div id="done" class="full" hidden><h2>Xong rồi!</h2><p id="dtext" class="mute"></p><button class="go" id="dhome">Về trang chính</button></div>
+</div>
+<div id="vp" class="full" hidden><div class="wrap">
+  <div class="ptop" style="padding-inline:0"><button id="vquit">Thoát</button><b id="vname"></b></div>
+  <div id="vbox"></div><p class="mute">Tập xong bấm Hoàn thành để tính vào số buổi trong tuần.</p><button class="go" id="vdone">Hoàn thành</button>
+</div></div>
 
-<script>
-{
-const EX={
-db_ohx:{n:"Duỗi tay sau với tạ qua đầu",a:["Tay"],band:0,eq:"Tạ 1kg",rep:"12–15 lần",how:["Đứng thẳng, mỗi tay cầm một quả tạ 1kg","Đưa hai tay lên cao rồi gập khuỷu, hạ tạ ra sau đầu","Duỗi thẳng hai tay lên trên","Hạ chậm về sau đầu"],cues:["Khuỷu tay sát tai, chỉ lên trần","Chỉ cẳng tay chuyển động","Siết bụng, không ưỡn lưng"],err:["Khuỷu tay bè ra ngoài","Hạ tạ quá nhanh"]},
-db_lat:{n:"Nâng tạ sang ngang",a:["Tay"],band:0,eq:"Tạ 1kg",rep:"12–15 lần",how:["Đứng thẳng, mỗi tay cầm một quả tạ 1kg, tay thả hai bên","Khuỷu tay hơi chùng, nâng hai tay sang ngang tới ngang vai","Dừng 1 giây rồi hạ chậm"],cues:["Nâng tới ngang vai là đủ","Vai hạ thấp, không nhún","Hạ chậm, có kiểm soát"],err:["Nhún vai lên tai","Vung người lấy đà"]},
-bridge:{n:"Glute bridge (dây)",a:["Mông"],band:1,rep:"15–20 lần",how:["Nằm ngửa, co gối, bàn chân rộng bằng hông, dây vòng ngang trên gối","Siết mông, đẩy hông lên đến khi vai – hông – gối thẳng hàng","Giữ 2 giây ở trên, hạ chậm"],cues:["Đẩy gối ra ngoài, căng dây suốt bài","Lực đẩy từ gót chân","Siết mông ở điểm cao nhất, không ưỡn lưng"],err:["Ưỡn thắt lưng thay vì dùng mông","Gối sụp vào trong","Hạ người quá nhanh"]},
-
-kickback:{n:"Kickback quỳ 4 chân",a:["Mông"],band:1,side:1,rep:"15 lần mỗi bên",how:["Đeo dây miniband ngang trên đầu gối","Quỳ 4 chân, tay dưới vai, gối dưới hông","Giữ gối gập, đạp gót chân lên trần nhà tới khi đùi ngang hông","Hạ chậm về, không chạm gối xuống sàn rồi làm tiếp"],cues:["Lưng phẳng như mặt bàn","Siết mông khi đạp, không xoay hông","Dây luôn căng, chuyển động chậm"],err:["Võng lưng khi đá cao","Xoay hông mở sang bên"]},
-
-clamshell:{n:"Clamshell",a:["Mông"],band:1,side:1,rep:"15–20 lần mỗi bên",how:["Nằm nghiêng, co gối 45 độ, dây trên gối","Giữ hai bàn chân chạm nhau","Mở gối trên lên như vỏ sò rồi hạ chậm"],cues:["Hông chồng thẳng lên nhau","Không lăn người ra sau khi mở gối","Cảm nhận mỏi ở mông bên"],err:["Ngả hông ra sau để mở gối cao hơn","Làm quá nhanh"]},
-lateralwalk:{n:"Bước ngang (lateral walk)",a:["Mông","Đùi"],band:1,rep:"10 bước mỗi chiều",how:["Dây trên gối hoặc cổ chân, hơi khuỵu gối","Bước ngang sang phải 10 bước","Bước ngược lại sang trái"],cues:["Giữ tư thế nửa ngồi suốt bài","Bàn chân hướng thẳng về trước","Dây luôn căng, không để chân chạm nhau"],err:["Đứng thẳng người","Kéo lê chân sau"]},
-hydrant:{n:"Fire hydrant",a:["Mông"],band:1,side:1,rep:"15 lần mỗi bên",how:["Quỳ 4 chân, dây trên gối","Giữ gối co 90 độ, nâng chân sang ngang","Hạ chậm về vị trí đầu"],cues:["Hông và vai giữ ngang","Siết bụng để thân không nghiêng"],err:["Nghiêng cả người sang bên","Nâng quá cao làm cong lưng"]},
-sumo:{n:"Sumo squat (dây)",a:["Mông","Đùi"],band:1,rep:"15 lần",how:["Đứng chân rộng hơn vai, mũi chân xoay ngoài 30–45 độ","Dây trên gối","Ngồi xuống thẳng lưng, đứng lên siết mông"],cues:["Gối mở theo hướng mũi chân","Ngực mở, lưng thẳng","Đẩy lên bằng gót"],err:["Gối chụm vào trong","Đổ người về trước"]},
-squat:{n:"Squat (dây hoặc không)",a:["Đùi","Mông"],band:0,rep:"15–20 lần",how:["Chân rộng bằng vai","Đẩy hông ra sau như ngồi ghế","Hạ đến khi đùi gần song song sàn rồi đứng lên"],cues:["Gối cùng hướng mũi chân","Gót chân không nhấc khỏi sàn","Lưng thẳng, ngực hướng về trước"],err:["Gối đổ vào trong","Nhón gót","Cong lưng dưới"]},
-rlunge:{n:"Reverse lunge",a:["Đùi","Mông"],band:0,side:1,rep:"10–12 lần mỗi bên",how:["Đứng thẳng, bước một chân ra sau","Hạ người đến khi hai gối gập 90 độ","Đạp chân trước để về vị trí đứng"],cues:["Gối trước không vượt quá mũi chân nhiều","Thân trên thẳng","Trọng lượng dồn chân trước"],err:["Gối trước đổ vào trong","Bước quá ngắn"]},
-rdl:{n:"Romanian deadlift (dây)",a:["Đùi","Mông"],band:1,rep:"15 lần",how:["Giẫm lên giữa dây, cầm hai đầu","Gối hơi chùng, gập hông đẩy mông ra sau","Hạ đến giữa ống chân, siết mông đứng lên"],cues:["Lưng thẳng từ đầu đến hông","Dây sát chân khi hạ","Cảm nhận căng sau đùi"],err:["Cong lưng khi cúi","Gập gối như squat"]},
-legraise:{n:"Nâng chân nằm nghiêng",a:["Đùi"],band:1,side:1,rep:"15–20 lần mỗi bên",how:["Nằm nghiêng, chân thẳng, dây ở cổ chân","Nâng chân trên lên khoảng 45 độ","Hạ chậm, không chạm chân dưới"],cues:["Mũi chân hướng về trước, không chĩa lên trần","Hông không ngả ra sau"],err:["Xoay chân để nâng cao hơn","Vung chân theo đà"]},
-wallsit:{n:"Ngồi dựa tường",a:["Đùi"],band:0,rep:"Giữ 30–45 giây",how:["Dựa lưng vào tường","Trượt xuống đến khi gối 90 độ","Giữ nguyên tư thế"],cues:["Gối thẳng trên cổ chân","Lưng áp sát tường","Thở đều"],err:["Gối vượt mũi chân","Tay chống lên đùi"]},
-ohext:{n:"Kéo dây qua đầu (tay sau)",a:["Tay"],band:1,rep:"12–15 lần",how:["Đứng một chân trước một chân sau, giẫm dây dưới gót chân sau","Hai tay cầm dây, đưa lên sau đầu, khuỷu tay chỉ lên trần","Duỗi thẳng hai tay lên cao, lòng bàn tay hướng lên","Hạ chậm về sau đầu"],cues:["Khuỷu tay đứng yên, sát tai","Chỉ cẳng tay chuyển động","Siết bụng, không ưỡn lưng"],err:["Khuỷu tay bè ra ngoài","Ưỡn lưng để kéo"]},
-
-tkick:{n:"Kickback tay",a:["Tay"],band:1,rep:"12–15 lần",how:["Giẫm giữa dây bằng hai chân, hai tay cầm hai đầu","Gập người về trước khoảng 45 độ, lưng thẳng","Khuỷu tay ép sát thân, cánh tay trên song song sàn","Duỗi hai cẳng tay ra sau rồi gập lại chậm"],cues:["Cánh tay trên đứng yên","Chỉ khuỷu tay gập – duỗi","Siết tay sau ở cuối động tác"],err:["Vung cả cánh tay","Cong lưng"]},
-
-pullapart:{n:"Kéo giãn dây (pull-apart)",a:["Tay"],band:1,rep:"15 lần",how:["Cầm dây trước ngực, tay rộng bằng vai","Kéo dây sang hai bên đến khi chạm ngực","Thả về chậm"],cues:["Ép hai bả vai vào nhau","Tay gần thẳng, ngang vai"],err:["Nhún vai","Ưỡn lưng"]},
-plank:{n:"Plank",a:["Bụng"],band:0,rep:"Giữ 30–45 giây",how:["Chống cẳng tay, khuỷu dưới vai","Duỗi thẳng chân, nhón mũi","Giữ người thẳng một đường"],cues:["Siết bụng và mông","Đầu – hông – gót thẳng hàng","Thở đều"],err:["Võng hông","Chổng mông cao"]},
-deadbug:{n:"Dead bug",a:["Bụng"],band:0,rep:"10 lần mỗi bên",how:["Nằm ngửa, tay thẳng lên trần, gối co 90 độ","Duỗi tay phải và chân trái ra xa","Đổi bên"],cues:["Lưng dưới áp sát sàn","Chuyển động chậm"],err:["Lưng nhấc khỏi sàn","Nín thở"]},
-stepjack:{n:"Step jack (nhảy nhẹ không bật)",a:["Toàn thân"],band:0,rep:"Liên tục",how:["Bước một chân sang ngang, hai tay vung qua đầu","Về giữa, đổi bên","Tăng tốc nếu khỏe"],cues:["Đáp nhẹ bằng mũi chân","Giữ nhịp đều"],err:["Gồng vai","Dậm mạnh gót"]},
-wu_march:{n:"Đi bộ tại chỗ, nâng gối",a:["Khởi động"],band:0,rep:"30 giây",how:["Đứng thẳng, đi bộ tại chỗ","Nâng gối cao ngang hông","Vung tay nhịp nhàng theo chân"],cues:["Lưng thẳng, siết nhẹ bụng","Đáp nhẹ bằng mũi chân"],err:["Gù lưng","Dậm gót mạnh"]},
-wu_arm:{n:"Xoay cánh tay",a:["Khởi động"],band:0,rep:"30 giây",how:["Dang hai tay ngang vai","Xoay tròn nhỏ về trước 15 giây","Đổi chiều xoay ra sau 15 giây"],cues:["Tay thẳng, ngang vai","Vai thả lỏng, không nhún"],err:["Nhún vai lên tai","Xoay quá nhanh"]},
-wu_hip:{n:"Xoay hông",a:["Khởi động"],band:0,rep:"30 giây",how:["Đứng chân rộng bằng vai, tay chống hông","Xoay hông thành vòng tròn rộng","Đổi chiều giữa chừng"],cues:["Đầu và vai giữ yên","Gối hơi chùng"],err:["Xoay cả người","Khóa thẳng gối"]},
-wu_swing:{n:"Đá chân trước – sau",a:["Khởi động"],band:0,side:1,rep:"30 giây mỗi bên",how:["Một tay vịn tường","Đung đưa một chân ra trước rồi ra sau","Tăng dần biên độ"],cues:["Thân trên đứng thẳng","Chân đung đưa thả lỏng"],err:["Ngả người theo chân","Đá quá mạnh"]},
-wu_catcow:{n:"Mèo – bò (cong và võng lưng)",a:["Khởi động"],band:0,rep:"30 giây",how:["Quỳ 4 chân, tay dưới vai, gối dưới hông","Hít vào, võng lưng, ngẩng đầu","Thở ra, cong lưng lên, cúi đầu"],cues:["Chuyển động theo nhịp thở","Chậm và đều"],err:["Làm quá nhanh","Gồng cổ"]},
-wu_shroll:{n:"Xoay vai",a:["Khởi động"],band:0,rep:"40 giây",how:["Đứng thẳng, tay thả lỏng hai bên","Nhún vai lên tai, xoay ra sau rồi hạ xuống thành vòng tròn","Xoay ra sau 20 giây, đổi chiều ra trước 20 giây"],cues:["Cổ thả lỏng","Vòng xoay to và chậm"],err:["Gồng cổ","Xoay quá nhanh"]},
-wu_hug:{n:"Mở tay – ôm vai",a:["Khởi động"],band:0,rep:"40 giây",how:["Đứng thẳng, dang rộng hai tay ngang vai","Vung hai tay ôm chéo trước ngực như tự ôm mình","Mở rộng ra lại, đổi tay ở trên mỗi lần"],cues:["Mở ngực khi dang tay","Nhịp đều, không giật"],err:["Vung quá mạnh","Gù lưng khi ôm"]},
-wu_twist:{n:"Xoay thân đứng",a:["Khởi động"],band:0,rep:"40 giây",how:["Đứng chân rộng hơn vai, gối hơi chùng","Hai tay co trước ngực","Xoay thân trên sang trái rồi sang phải, hông gần như đứng yên"],cues:["Xoay từ eo, mắt nhìn theo tay","Siết nhẹ bụng"],err:["Xoay cả hông và chân","Xoay giật cục"]},
-st_chest:{n:"Mở ngực, đan tay sau lưng",a:["Giãn cơ"],band:0,rep:"Giữ 40 giây",how:["Đứng thẳng, đan hai tay sau lưng","Duỗi thẳng tay, kéo hai bả vai lại gần nhau","Nâng nhẹ tay lên, ngực mở, mắt nhìn thẳng"],cues:["Vai hạ thấp","Thở sâu, căng nhẹ ở ngực và vai trước"],err:["Gập người về trước","Nhún vai"]},
-st_cobra:{n:"Tư thế rắn hổ mang",a:["Giãn cơ"],band:0,rep:"Giữ 40 giây",how:["Nằm sấp, hai bàn tay đặt dưới vai","Ấn tay, nâng ngực lên, hông vẫn chạm sàn","Giữ, thở đều, cảm nhận căng ở bụng"],cues:["Khuỷu tay hơi chùng","Vai hạ xa tai"],err:["Nâng quá cao làm đau lưng dưới","Nhấc hông khỏi sàn"]},
-st_side:{n:"Nghiêng người giãn eo",a:["Giãn cơ"],band:0,side:1,rep:"Giữ 40 giây",how:["Đứng chân rộng bằng vai","Đưa một tay lên cao qua đầu","Nghiêng người sang phía đối diện, tay kia trượt dọc đùi"],cues:["Không ngả người ra trước hay sau","Căng nhẹ dọc bên eo"],err:["Xoay người","Nghiêng quá sâu, mất thăng bằng"]},
-st_tri:{n:"Giãn tay sau qua đầu",a:["Giãn cơ"],band:0,side:1,rep:"Giữ 30 giây",how:["Đưa một tay lên cao rồi gập khuỷu, bàn tay chạm lưng","Tay kia giữ khuỷu, kéo nhẹ về phía đầu","Giữ và thở đều"],cues:["Lưng thẳng, không ưỡn","Căng nhẹ ở mặt sau cánh tay"],err:["Ưỡn lưng","Kéo quá mạnh"]},
-st_cross:{n:"Kéo tay ngang ngực",a:["Giãn cơ"],band:0,side:1,rep:"Giữ 30 giây",how:["Đưa một tay thẳng ngang qua ngực","Tay kia ôm khuỷu, kéo sát vào ngực","Giữ và thở đều"],cues:["Vai hạ thấp","Không xoay người"],err:["Nhún vai","Xoay thân theo tay"]},
-st_quad:{n:"Giãn đùi trước (đứng)",a:["Giãn cơ"],band:0,side:1,rep:"Giữ 30 giây",how:["Đứng thẳng, một tay vịn tường","Co một chân, tay kéo gót về sát mông","Hai gối khép, hông hơi đẩy về trước"],cues:["Hai gối sát nhau","Không ưỡn lưng"],err:["Gối co bị mở ra ngoài","Ngả người về trước"]},
-st_ham:{n:"Giãn sau đùi (ngồi)",a:["Giãn cơ"],band:0,side:1,rep:"Giữ 30 giây",how:["Ngồi duỗi thẳng một chân, chân kia co","Lưng thẳng, gập người từ hông","Với tay về phía mũi chân"],cues:["Lưng thẳng","Căng nhẹ sau đùi, không đau"],err:["Gù lưng để với xa","Nhún nhảy"]},
-st_pig:{n:"Tư thế chim bồ câu",a:["Giãn cơ"],band:0,side:1,rep:"Giữ 30 giây",how:["Từ tư thế quỳ, đưa một gối ra trước nằm ngang","Duỗi chân sau ra xa","Hạ hông xuống, ngả người về trước"],cues:["Hông vuông góc","Thở sâu, thả lỏng mông"],err:["Hông lệch sang một bên","Gồng vai"]},
-st_f4:{n:"Số 4 nằm (giãn mông)",a:["Giãn cơ"],band:0,side:1,rep:"Giữ 30 giây",how:["Nằm ngửa, gác cổ chân lên gối chân kia","Hai tay ôm đùi chân dưới","Kéo nhẹ về phía ngực"],cues:["Đầu và vai thả lỏng trên sàn","Đẩy gối chân trên ra ngoài"],err:["Nhấc đầu lên","Kéo quá mạnh"]},
-st_but:{n:"Giãn đùi trong (bướm)",a:["Giãn cơ"],band:0,rep:"Giữ 30 giây",how:["Ngồi chụm hai lòng bàn chân","Tay giữ bàn chân","Khuỷu tay ấn nhẹ gối xuống"],cues:["Lưng thẳng","Ấn nhẹ, không nảy gối"],err:["Gù lưng","Ép gối quá mạnh"]},
-st_hip:{n:"Giãn hông trước (lunge quỳ)",a:["Giãn cơ"],band:0,side:1,rep:"Giữ 30 giây",how:["Quỳ một gối, chân kia bước ra trước","Siết mông, đẩy hông về trước","Giơ tay cùng bên gối quỳ lên cao"],cues:["Siết mông chân sau","Thân trên thẳng"],err:["Ưỡn lưng dưới","Gối trước vượt mũi chân nhiều"]},
-st_kid:{n:"Tư thế em bé",a:["Giãn cơ"],band:0,rep:"Giữ 40 giây",how:["Quỳ, ngồi lên gót chân","Gập người về trước, duỗi tay ra xa","Thả lỏng, thở sâu"],cues:["Trán chạm sàn nếu được","Thở chậm"],err:["Gồng vai","Nín thở"]},
-
-walltwist:{n:"Chống tường xoay người",a:["Bụng"],band:0,rep:"Xoay chậm, liên tục",how:["Đứng nghiêng, vai cách tường khoảng một cánh tay","Hai chân rộng bằng vai, gối hơi chùng","Xoay thân về phía tường, hai tay chạm vào tường","Xoay ngược về hướng còn lại, đổi bên giữa chừng"],cues:["Hông gần như đứng yên, xoay phần thân trên","Siết bụng trong lúc xoay"],err:["Xoay cả hông theo","Nhún vai"]},
-
-vacuum:{n:"Hóp bụng (siết eo)",a:["Bụng"],band:0,rep:"Hóp 10–15 giây, thả ra, làm lại",how:["Đứng thẳng, tay chống hông","Thở ra hết","Hóp bụng sát vào trong và giữ, thở nhẹ"],cues:["Thở ra hết trước khi hóp","Vai thả lỏng","Không nín thở quá lâu"],err:["Gồng ngực thay vì hóp bụng","Nín thở đến chóng mặt"]},
-climber:{n:"Leo núi (mountain climber)",a:["Toàn thân","Bụng"],band:0,rep:"Liên tục",how:["Chống tay như hít đất","Kéo gối về ngực luân phiên","Giữ nhịp đều"],cues:["Vai thẳng trên cổ tay","Hông thấp, không nảy"],err:["Chổng mông","Tay đặt quá trước"]}
-};
-/* animated demo poses: side/front stick figure, two keyframes A↔B */
-const ST={h:[50,14],s:[50,24],e:[50,40],w:[51,55],p:[50,52],k:[50,72],a:[50,90]};
-const P=(o)=>Object.assign({},ST,o);
-const POSE={
-bridge:{A:{h:[18,82],s:[28,86],e:[38,90],w:[48,90],p:[54,88],k:[70,70],a:[80,90]},B:{h:[18,82],s:[28,86],e:[38,90],w:[48,90],p:[52,72],k:[74,66],a:[80,90]},band:["k"]},
-hipthrust:{A:{h:[13,56],s:[22,62],e:[16,70],w:[24,74],p:[40,84],k:[60,74],a:[70,90]},B:{h:[13,56],s:[22,62],e:[16,70],w:[24,74],p:[48,64],k:[68,70],a:[70,90]},band:["k"],prop:[0,64,24,28]},
-db_ohx:{A:P({e:[52,8],w:[42,20],e2:[50,8],w2:[42,20]}),B:P({e:[52,8],w:[53,-8],e2:[50,8],w2:[51,-8]}),db:1},
-db_lat:{A:{h:[60,14],s:[60,24],e:[54,38],w:[52,52],e2:[66,38],w2:[68,52],p:[60,52],k:[56,72],a:[54,90],k2:[64,72],a2:[66,90]},B:{h:[60,14],s:[60,24],e:[46,25],w:[32,24],e2:[74,25],w2:[88,24],p:[60,52],k:[56,72],a:[54,90],k2:[64,72],a2:[66,90]},db:1},
-kickback:{A:{h:[80,56],s:[70,62],e:[70,76],w:[70,90],p:[42,66],k:[42,88],a:[22,90]},B:{h:[80,56],s:[70,62],e:[70,76],w:[70,90],p:[42,66],k:[30,58],a:[30,36],k2:[42,88],a2:[22,90]},band:["k","k2"]},
-clamshell:{A:{h:[16,80],s:[26,86],e:[34,90],w:[44,90],p:[54,86],k:[72,78],a:[86,90]},B:{h:[16,80],s:[26,86],e:[34,90],w:[44,90],p:[54,86],k:[66,64],a:[84,84],k2:[72,78],a2:[86,90]},band:["k","k2"]},
-lateralwalk:{A:{h:[60,26],s:[60,36],e:[52,48],w:[50,60],e2:[68,48],w2:[70,60],p:[60,60],k:[52,74],a:[50,90],k2:[68,74],a2:[70,90]},B:{h:[56,26],s:[56,36],e:[48,48],w:[46,60],e2:[64,48],w2:[66,60],p:[56,60],k:[42,74],a:[36,90],k2:[66,74],a2:[70,90]},band:["k","k2"]},
-hydrant:{A:{h:[80,56],s:[70,62],e:[70,76],w:[70,90],p:[42,66],k:[42,88],a:[22,90]},B:{h:[80,56],s:[70,62],e:[70,76],w:[70,90],p:[42,66],k:[44,72],a:[26,70],k2:[42,88],a2:[22,90]},band:["k","k2"]},
-sumo:{A:{h:[60,14],s:[60,24],e:[52,36],w:[60,34],e2:[68,36],w2:[60,34],p:[60,52],k:[50,70],a:[44,90],k2:[70,70],a2:[76,90]},B:{h:[60,30],s:[60,40],e:[52,52],w:[60,50],e2:[68,52],w2:[60,50],p:[60,66],k:[44,72],a:[44,90],k2:[76,72],a2:[76,90]},band:["k","k2"]},
-squat:{A:P({e:[60,34],w:[72,32]}),B:{h:[54,34],s:[48,44],e:[60,48],w:[74,46],p:[38,68],k:[58,70],a:[50,90]}},
-rlunge:{A:P({}),B:{h:[50,26],s:[50,36],e:[50,50],w:[52,62],p:[50,62],k:[66,66],a:[66,90],k2:[40,88],a2:[22,90]}},
-rdl:{A:P({}),B:{h:[78,40],s:[68,44],e:[68,58],w:[66,72],p:[44,54],k:[48,72],a:[48,90]},band:["w","a"]},
-legraise:{A:{h:[14,82],s:[24,86],e:[18,90],w:[12,80],p:[52,86],k:[74,86],a:[96,86]},B:{h:[14,82],s:[24,86],e:[18,90],w:[12,80],p:[52,86],k:[73,78],a:[94,70],k2:[74,86],a2:[96,86]},band:["a","a2"]},
-wallsit:{A:{h:[34,24],s:[34,34],e:[40,48],w:[42,60],p:[34,62],k:[56,62],a:[56,90]},B:{h:[34,26],s:[34,36],e:[40,50],w:[42,62],p:[34,63],k:[56,63],a:[56,90]},prop:[22,-12,8,104]},
-ohext:{A:P({e:[52,8],w:[40,18],e2:[50,8],w2:[40,18],k:[56,72],a:[60,90],k2:[46,72],a2:[38,90]}),B:P({e:[52,8],w:[54,-7],e2:[50,8],w2:[52,-7],k:[56,72],a:[60,90],k2:[46,72],a2:[38,90]}),band:["w","a2"]},
-pushdown:{A:P({e:[54,40],w:[66,30]}),B:P({e:[54,40],w:[56,56]}),band:["w",[88,-6]]},
-tkick:{A:{h:[74,28],s:[66,36],e:[52,40],w:[60,54],p:[46,52],k:[48,72],a:[46,90]},B:{h:[74,28],s:[66,36],e:[52,40],w:[36,40],p:[46,52],k:[48,72],a:[46,90]},band:["w",[48,90]]},
-dip:{A:{h:[48,28],s:[46,38],e:[42,48],w:[38,56],p:[46,66],k:[68,64],a:[70,90]},B:{h:[48,40],s:[46,50],e:[32,50],w:[38,56],p:[46,78],k:[68,70],a:[70,90]},prop:[14,56,24,36]},
-pullapart:{A:{h:[60,14],s:[60,24],e:[54,36],w:[58,30],e2:[66,36],w2:[62,30],p:[60,52],k:[56,72],a:[54,90],k2:[64,72],a2:[66,90]},B:{h:[60,14],s:[60,24],e:[44,28],w:[30,28],e2:[76,28],w2:[90,28],p:[60,52],k:[56,72],a:[54,90],k2:[64,72],a2:[66,90]},band:["w","w2"]},
-plank:{A:{h:[90,64],s:[80,70],e:[80,88],w:[94,90],p:[52,72],k:[30,77],a:[8,84]},B:{h:[90,64],s:[80,70],e:[80,88],w:[94,90],p:[52,74],k:[30,78],a:[8,84]}},
-deadbug:{A:{h:[20,82],s:[30,86],e:[30,72],w:[30,58],p:[58,86],k:[58,64],a:[78,64]},B:{h:[20,82],s:[30,86],e:[20,80],w:[8,82],e2:[30,72],w2:[30,58],p:[58,86],k:[58,64],a:[78,64],k2:[80,82],a2:[100,84]}},
-stepjack:{A:{h:[60,14],s:[60,24],e:[56,40],w:[55,55],e2:[64,40],w2:[65,55],p:[60,52],k:[58,72],a:[57,90],k2:[62,72],a2:[63,90]},B:{h:[60,14],s:[60,24],e:[48,10],w:[44,-4],e2:[72,10],w2:[76,-4],p:[60,52],k:[58,72],a:[57,90],k2:[70,72],a2:[78,90]}},
-wu_march:{A:P({e:[58,36],w:[62,48],e2:[42,40],w2:[40,52],k:[62,60],a:[60,78]}),B:P({e:[42,40],w:[40,52],e2:[58,36],w2:[62,48],k2:[62,60],a2:[60,78]})},
-wu_arm:{A:{h:[60,14],s:[60,24],e:[46,22],w:[32,20],e2:[74,22],w2:[88,20],p:[60,52],k:[56,72],a:[54,90],k2:[64,72],a2:[66,90]},B:{h:[60,14],s:[60,24],e:[46,28],w:[32,32],e2:[74,28],w2:[88,32],p:[60,52],k:[56,72],a:[54,90],k2:[64,72],a2:[66,90]}},
-wu_hip:{A:{h:[60,14],s:[60,24],e:[50,36],w:[54,48],e2:[70,36],w2:[66,48],p:[54,52],k:[54,72],a:[54,90],k2:[66,72],a2:[66,90]},B:{h:[60,14],s:[60,24],e:[50,36],w:[54,48],e2:[70,36],w2:[66,48],p:[66,52],k:[54,72],a:[54,90],k2:[66,72],a2:[66,90]}},
-wu_swing:{A:P({e:[62,34],w:[74,32],k:[64,68],a:[78,80],k2:[50,72],a2:[50,90]}),B:P({e:[62,34],w:[74,32],k:[40,70],a:[30,86],k2:[50,72],a2:[50,90]}),prop:[78,-12,6,104]},
-wu_catcow:{A:{h:[84,50],s:[70,62],b:[56,68],e:[70,76],w:[70,90],p:[42,66],k:[42,88],a:[22,90]},B:{h:[80,62],s:[70,62],b:[56,52],e:[70,76],w:[70,90],p:[42,66],k:[42,88],a:[22,90]}},
-wu_shroll:{A:{h:[60,14],s:[60,24],p:[60,52],k:[56,72],a:[54,90],k2:[64,72],a2:[66,90],e:[54,38],w:[52,52],e2:[66,38],w2:[68,52]},B:{h:[60,11],s:[60,20],p:[60,52],k:[56,72],a:[54,90],k2:[64,72],a2:[66,90],e:[53,34],w:[51,48],e2:[67,34],w2:[69,48]}},
-wu_hug:{A:{h:[60,14],s:[60,24],p:[60,52],k:[56,72],a:[54,90],k2:[64,72],a2:[66,90],e:[46,24],w:[32,26],e2:[74,24],w2:[88,26]},B:{h:[60,14],s:[60,24],p:[60,52],k:[56,72],a:[54,90],k2:[64,72],a2:[66,90],e:[66,30],w:[76,26],e2:[54,30],w2:[44,26]}},
-wu_twist:{A:{h:[60,14],s:[60,24],p:[60,52],k:[56,72],a:[54,90],k2:[64,72],a2:[66,90],e:[50,30],w:[40,32],e2:[58,34],w2:[48,34]},B:{h:[60,14],s:[60,24],p:[60,52],k:[56,72],a:[54,90],k2:[64,72],a2:[66,90],e:[62,34],w:[72,34],e2:[70,30],w2:[80,32]}},
-st_chest:{A:P({e:[44,40],w:[42,54],e2:[44,40],w2:[42,54]}),B:P({h:[51,13],e:[40,40],w:[34,52],e2:[40,40],w2:[34,52]})},
-st_cobra:{A:{h:[84,84],s:[74,86],e:[74,90],w:[82,90],p:[48,88],k:[28,90],a:[8,90]},B:{h:[78,56],s:[70,64],e:[74,78],w:[80,90],p:[48,86],k:[28,90],a:[8,90]}},
-st_side:{A:{h:[60,14],s:[60,24],p:[60,52],k:[56,72],a:[52,90],k2:[64,72],a2:[68,90],e:[60,8],w:[58,-4],e2:[66,38],w2:[68,52]},B:{h:[52,16],s:[55,26],p:[60,52],k:[56,72],a:[52,90],k2:[64,72],a2:[68,90],e:[48,10],w:[38,4],e2:[64,40],w2:[68,54]}},
-st_tri:{A:P({e:[52,8],w:[44,22],e2:[46,14],w2:[50,6]}),B:P({e:[50,8],w:[42,24],e2:[44,14],w2:[48,6]})},
-st_cross:{A:{h:[60,14],s:[60,24],e:[70,30],w:[82,30],e2:[68,34],w2:[72,30],p:[60,52],k:[56,72],a:[54,90],k2:[64,72],a2:[66,90]},B:{h:[60,14],s:[60,24],e:[54,28],w:[42,30],e2:[62,34],w2:[56,30],p:[60,52],k:[56,72],a:[54,90],k2:[64,72],a2:[66,90]}},
-st_quad:{A:{h:[50,14],s:[50,24],e:[48,40],w:[44,56],e2:[62,32],w2:[74,32],p:[50,52],k:[52,72],a:[42,58],k2:[50,72],a2:[50,90]},B:{h:[50,14],s:[50,24],e:[47,40],w:[42,54],e2:[62,32],w2:[74,32],p:[51,52],k:[53,72],a:[40,55],k2:[50,72],a2:[50,90]},prop:[76,-12,6,104]},
-st_ham:{A:{h:[54,50],s:[48,61],e:[58,70],w:[70,78],p:[40,88],k:[62,88],a:[84,88]},B:{h:[66,62],s:[60,70],e:[68,78],w:[82,84],p:[40,88],k:[62,88],a:[84,88]}},
-st_pig:{A:{h:[52,42],s:[52,54],e:[60,68],w:[64,88],p:[50,82],k:[70,86],a:[54,90],k2:[30,88],a2:[8,90]},B:{h:[78,70],s:[70,72],e:[82,82],w:[96,88],p:[50,84],k:[70,86],a:[54,90],k2:[30,88],a2:[8,90]}},
-st_f4:{A:{h:[18,84],s:[28,86],e:[42,74],w:[58,68],p:[56,86],k:[74,72],a:[60,66],k2:[60,64],a2:[78,66]},B:{h:[18,84],s:[28,86],e:[40,72],w:[54,66],p:[56,86],k:[68,70],a:[56,62],k2:[54,62],a2:[72,60]}},
-st_but:{A:{h:[60,44],s:[60,54],e:[50,72],w:[58,88],e2:[70,72],w2:[62,88],p:[60,82],k:[42,82],a:[58,90],k2:[78,82],a2:[62,90]},B:{h:[60,48],s:[60,57],e:[48,74],w:[58,88],e2:[72,74],w2:[62,88],p:[60,82],k:[40,88],a:[58,90],k2:[80,88],a2:[62,90]}},
-st_hip:{A:{h:[50,26],s:[50,36],e:[50,20],w:[50,6],e2:[56,50],w2:[60,62],p:[50,64],k:[68,70],a:[68,90],k2:[40,88],a2:[22,90]},B:{h:[53,28],s:[53,38],e:[52,22],w:[50,8],e2:[59,52],w2:[63,64],p:[55,66],k:[70,72],a:[68,90],k2:[40,88],a2:[22,90]}},
-st_kid:{A:{h:[74,82],s:[64,78],e:[80,86],w:[96,88],p:[40,82],k:[60,88],a:[36,90]},B:{h:[74,83],s:[64,80],e:[80,87],w:[96,88],p:[40,80],k:[60,88],a:[36,90]}},
-kneelthrust:{A:{h:[54,46],s:[50,56],e:[56,64],w:[60,58],p:[40,80],k:[56,90],a:[34,90]},B:{h:[56,30],s:[56,40],e:[62,46],w:[64,38],p:[56,68],k:[56,90],a:[34,90]},band:["p",[8,80]],prop:[2,70,8,22]},
-seatext:{A:{h:[40,18],s:[40,28],e:[46,42],w:[52,56],p:[42,56],k:[62,56],a:[62,82],k2:[62,56],a2:[62,82]},B:{h:[40,18],s:[40,28],e:[46,42],w:[52,56],p:[42,56],k:[62,56],a:[84,56],k2:[62,56],a2:[62,82]},band:["a",[52,90]],prop:[28,56,26,36]},
-walltwist:{A:P({e:[62,34],w:[74,34],e2:[62,34],w2:[74,34]}),B:P({h:[52,14],s:[52,24],e:[64,30],w:[74,28],e2:[60,38],w2:[72,40]}),prop:[76,-12,6,104]},
-vacuum:{A:P({b:[57,38],e:[42,40],w:[47,51]}),B:P({b:[47,38],e:[42,40],w:[47,51]})},
-climber:{A:{h:[90,56],s:[82,62],e:[82,76],w:[82,90],p:[54,68],k:[34,76],a:[14,86],k2:[66,80],a2:[50,88]},B:{h:[90,56],s:[82,62],e:[82,76],w:[82,90],p:[54,68],k:[66,80],a:[50,88],k2:[34,76],a2:[14,86]}}
-};
-const EN={wu_shroll:"shoulder rolls",wu_hug:"arm swing chest hug",wu_twist:"standing torso twist",st_chest:"standing chest stretch",st_cobra:"cobra stretch",st_side:"standing side bend stretch",db_ohx:"dumbbell overhead tricep extension",db_lat:"dumbbell lateral raise",wu_march:"march in place high knees warm up",wu_arm:"arm circles warm up",wu_hip:"hip circles warm up",wu_swing:"leg swings warm up",wu_catcow:"cat cow stretch",st_tri:"overhead tricep stretch",st_cross:"cross body shoulder stretch",st_quad:"standing quad stretch",st_ham:"seated hamstring stretch",st_pig:"pigeon pose stretch",st_f4:"figure four stretch lying",st_but:"butterfly stretch",st_hip:"kneeling hip flexor stretch",st_kid:"child pose",kneelthrust:"banded kneeling hip thrust",seatext:"resistance band seated leg extension",walltwist:"wall push torso twist",vacuum:"stomach vacuum exercise",bridge:"banded glute bridge",hipthrust:"banded hip thrust couch",kickback:"banded donkey kickback",clamshell:"banded clamshell",lateralwalk:"banded lateral walk",hydrant:"banded fire hydrant",sumo:"banded sumo squat",squat:"bodyweight squat form",rlunge:"reverse lunge form",rdl:"resistance band romanian deadlift",legraise:"banded side lying leg raise",wallsit:"wall sit form",ohext:"resistance band overhead tricep extension",pushdown:"resistance band tricep pushdown door",tkick:"resistance band tricep kickback",dip:"chair tricep dip form",pullapart:"band pull apart",plank:"plank form",deadbug:"dead bug exercise",stepjack:"low impact jumping jack",climber:"mountain climber form"};
-const fig=(k,cls="")=>`<svg class="fig ${cls}" data-ex="${k}" viewBox="0 -12 120 108" role="img" aria-label="Hình minh họa động tác ${EX[k].n}"></svg>`;
-const VID={wu_shroll:"X7NtgY9kCCM",wu_hug:"Y06u2ntGxwc",wu_twist:"JroqpO-_trk",st_chest:"crnw1IKWNZY",st_cobra:"JDcdhTuycOI",st_side:"H5bjGU7hUeA",db_ohx:"dsRbS_em7D8",db_lat:"XPPfnSEATJA",kneelthrust:"4CDAqV_G9u8",kickback:"NcaPvfmiDsU",rdl:"NaKsZos0bIY",seatext:"lwmgRyEjWvs",clamshell:"m_ZPapmqeNM",lateralwalk:"PhNkkOieB-8",wallsit:"cWTZ8Am1Ee0",walltwist:"3TlKbAuOMBY",vacuum:"cub3xhJXsAA",ohext:"Ewqe_z1HKno",pushdown:"HpcDEwCP_cg",tkick:"ZCqQa9AQQbs",dip:"E7WwqwD7NWE",wu_march:"0U_Gi19HiGo",wu_arm:"UVMEnIaY8aU",wu_hip:"qkrJXGVj_OQ",wu_swing:"E68-pMl1Im8",wu_catcow:"LIVJZZyZ2qM",st_quad:"Ztwz8rrDShk",st_ham:"USWE5mCLIoE",st_pig:"AI5A1PRYX7E",st_f4:"xVq2-g_leTI",st_but:"4J7kbCmPScQ",st_hip:"34SlL-PPCWQ",st_kid:"nMp3MlTz9fA",st_tri:"qsyrvNY8uBA",st_cross:"aIq0fLi8iak",bridge:"-8peiPaQM64",hipthrust:"vP3dOzGrl9U",hydrant:"AnU6NQHazOo",sumo:"Q_-DRCFqGZ0",squat:"P-yaD24bUE8",rlunge:"Ry-wqegeKlE",legraise:"6s-gtk4kJD4",pullapart:"MnDpmNYUjbc",plank:"3QZlgJ40LfU",deadbug:"o4GKiEoYClI",stepjack:"FJ-seqGfwzA",climber:"cnyTQDSE884"};
-const vframe=k=>VID[k]?`<div class="clip"><iframe src="https://www.youtube-nocookie.com/embed/${VID[k]}?playsinline=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy" title="Video hướng dẫn"></iframe></div>`:"";
-const yt=k=>VID[k]?`<a class="yt" href="https://www.youtube.com/watch?v=${VID[k]}" target="_blank" rel="noopener">Mở video trên YouTube ↗</a>`:`<a class="yt" href="https://www.youtube.com/results?search_query=${encodeURIComponent(EN[k])}" target="_blank" rel="noopener">Tìm video mẫu trên YouTube ↗</a>`;
-function drawFig(svg,t){const D=POSE[svg.dataset.ex];if(!D)return;const A=D.A,B=D.B;
- const q=n=>{const a=A[n]||A[n[0]],b=B[n]||B[n[0]];return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]};
- const pt=n=>Array.isArray(n)?n:q(n);
- const L=(ps,c)=>`<polyline class="${c}" points="${ps.map(p=>p.join(",")).join(" ")}"/>`;
- let s="";if(D.prop)s+=`<rect class="prop" x="${D.prop[0]}" y="${D.prop[1]}" width="${D.prop[2]}" height="${D.prop[3]}" rx="3"/>`;
- s+=`<line class="floor" x1="0" y1="92" x2="120" y2="92"/>`;
- s+=L([q("s"),q("e2"),q("w2")],"far")+L([q("p"),q("k2"),q("a2")],"far");
- s+=L(A.b?[q("s"),q("b"),q("p")]:[q("s"),q("p")],"lim")+L([q("p"),q("k"),q("a")],"lim")+L([q("s"),q("e"),q("w")],"lim");
- if(D.db)for(const n of ["w","w2"]){const c=q(n);s+=`<rect class="band" x="${c[0]-4}" y="${c[1]-2.5}" width="8" height="5" rx="2"/>`}
- const h=q("h");s+=`<circle class="head" cx="${h[0]}" cy="${h[1]}" r="6"/>`;
- if(D.band){const b=D.band;if(b.length===1){const c=q(b[0]);s+=`<ellipse class="band" cx="${c[0]}" cy="${c[1]}" rx="3" ry="5"/>`}else{const a=pt(b[0]),c=pt(b[1]);s+=`<line class="band" x1="${a[0]}" y1="${a[1]}" x2="${c[0]}" y2="${c[1]}"/>`}}
- svg.innerHTML=s}
-const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
-function anim(ts){const t=RM?1:(1-Math.cos(ts/1800*Math.PI*2))/2;document.querySelectorAll("svg.fig").forEach(s=>{if(s.getClientRects().length)drawFig(s,t)});requestAnimationFrame(anim)}
-requestAnimationFrame(anim);
-const PLANS=[
-{id:"kr-mong",n:"Tập theo video Hàn: mông đùi",d:"오늘의 20분 홈트 · không nhảy, không dụng cụ",vid:"PNrFdfqetHE",min:20},
-{id:"kr-tay",n:"Tập theo video Hàn: tay & vai",d:"빵느 · dùng tạ 1kg",vid:"9zLD6cSgHdY",min:16},
-{id:"kr-eo",n:"Tập theo video Hàn: eo",d:"빅씨스 Bigsis · không nhảy",vid:"sLzceMaWBZc",min:13},
-{id:"kr-pil",n:"Pilates sơ cấp (video Hàn)",d:"빵느 · nhẹ cho khớp, toàn thân",vid:"siXXQID3MXQ",min:28},
-{id:"vd-mong-dui",n:"Mông đùi thon gọn",d:"Dây · 2 vòng · nhịp chậm, nghỉ ngắn",r:2,wk:40,rs:10,rb:30,ex:["bridge","kickback","clamshell","legraise","sumo","lateralwalk"]},
-{id:"vd-eo",n:"Eo & bụng",d:"Không dụng cụ · 3 vòng · kiểu pilates",r:3,wk:40,rs:15,rb:30,ex:["deadbug","plank","walltwist","vacuum"]},
-{id:"vd-gian",n:"Giãn cơ nhẹ",d:"Không dụng cụ · 7 động tác",r:1,wk:30,rs:5,ex:["st_quad","st_ham","st_pig","st_f4","st_but","st_hip","st_kid"],dur:{st_kid:40}},
-{id:"vd-tay",n:"Tay thon gọn",d:"Dây + tạ 1kg · 3 vòng · 40s tập, 15s nghỉ",r:3,wk:40,rs:15,rb:45,ex:["ohext","tkick","db_ohx","db_lat","pullapart"]},
-{id:"mong-dui",n:"Mông to, đùi thon",d:"Dây kháng lực · 3 vòng",r:3,ex:["bridge","kickback","lateralwalk","clamshell","rdl"]},
-{id:"tay-sau",n:"Tay sau nhẹ nhàng",d:"Dây + tạ 1kg · 2 vòng",r:2,ex:["ohext","tkick","db_ohx","pullapart"]},
-{id:"toan-than",n:"Toàn thân đốt mỡ",d:"Không dụng cụ · 2 vòng",r:2,ex:["stepjack","squat","climber","rlunge","plank"]},
-{id:"mong-bung",n:"Mông & bụng",d:"Dây kháng lực · 2 vòng",r:2,ex:["bridge","hydrant","sumo","deadbug","plank"]}
-];
-const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-
-/* views */
-function route(){const v=["tap","thu-vien"].includes(location.hash.slice(1))?location.hash.slice(1):"tap";
- for(const s of ["tap","thu-vien","tu-the"])$(s).hidden=s!==v;
- document.querySelectorAll("nav a").forEach(a=>{if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});}
-addEventListener("hashchange",route);route();
-
-/* week count */
-function localDay(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
-function week(){const h=store.get("tt-hist",[]);const now=new Date();const m=new Date(now);m.setDate(now.getDate()-((now.getDay()+6)%7));m.setHours(0,0,0,0);
- $("wk").textContent=h.filter(x=>new Date(x.t)>=m).length;}
-week();
-
-/* plan picker */
-const DN=["Chủ nhật","Thứ Hai","Thứ Ba","Thứ Tư","Thứ Năm","Thứ Sáu","Thứ Bảy"];
-const WDEF={1:"vd-mong-dui",2:"vd-tay",3:"vd-eo",4:"vd-mong-dui",5:"vd-tay",6:"vd-eo",0:"vd-gian"};
-const WEEK=Object.assign({},WDEF,store.get("tt-week",{}));
-const TODAY=new Date().getDay(),TKEY=localDay(new Date());
-function sched(){return WEEK[TODAY]==="rest"?"vd-gian":WEEK[TODAY]}
-let plan=(()=>{const pk=store.get("tt-pick",null);return pk&&pk.d===TKEY&&pk.p?pk.p:sched()})();
-const S=store.get("tt-set",{w:45,r:15,pr:20,wc:1,cam:1});let WC=S.wc!==0;let AC=S.cam!==0;let CAMLO=S.lo!==0;$("work").value=S.w;$("rest").value=S.r;$("prep").value=S.pr||20;
-function mins(p){return p.vid?p.min:Math.round(build(p).reduce((t,s)=>t+s.d,0)/60)}
-const WARMS={leg:["wu_march","wu_hip","wu_swing","wu_catcow","squat","rlunge","bridge"],arm:["wu_march","wu_shroll","wu_arm","wu_hug","wu_twist","wu_catcow","pullapart"],core:["wu_march","wu_hip","wu_twist","wu_catcow","deadbug"],full:["wu_march","wu_shroll","wu_arm","wu_hip","wu_swing","wu_twist","wu_catcow","squat"]};
-function focusOf(p){return /tay/.test(p.id)?"arm":/vd-eo/.test(p.id)?"core":/toan|bung/.test(p.id)?"full":"leg"}
-function warmFor(p){return WARMS[focusOf(p)]}
-const WARM=WARMS.full;
-const COOL={leg:["st_quad","st_ham","st_pig","st_f4","st_but","st_hip","st_kid"],arm:["st_tri","st_cross","st_chest","st_side","st_kid"],core:["st_cobra","st_side","st_hip","st_f4","st_kid"],full:["st_quad","st_ham","st_cross","st_chest","st_hip","st_cobra","st_kid"]};
-function coolFor(p){return COOL[focusOf(p)]}
-function seqMin(list){return Math.round(seq(list,"x").reduce((t,s)=>t+s.d,0)/60)}
-function seq(list,ph){const s=[];list.forEach((e,j)=>{const d=e==="st_kid"?45:e==="wu_march"?45:40;if(EX[e].side){s.push({k:"work",ph,d,e,sd:"bên trái"});s.push({k:"rest",d:5,e,lab:"Đổi bên",sw:1});s.push({k:"work",ph,d,e,sd:"bên phải"})}else s.push({k:"work",ph,d,e});if(j<list.length-1)s.push({k:"rest",d:5,e:list[j+1],lab:"Chuyển bài"})});return s}
-function drawPlans(){
- $("plans").innerHTML=PLANS.map(p=>`<button class="plan" data-p="${p.id}" aria-pressed="${p.id===plan}"><div><h3>${p.n}</h3><p>${p.d}</p></div><div class="min">${mins(p)}<small>phút</small></div></button>`).join("");
- const p=PLANS.find(x=>x.id===plan)||PLANS[0];
- const wc=WC&&p.id!=="vd-gian"&&!p.vid;$("preview").innerHTML=p.vid?`<li class="wc"><span>Video tập theo, có sẵn khởi động và giãn cơ. Bấm Bắt đầu để mở video, tập xong bấm Hoàn thành.</span><span>${p.min} phút</span></li>`:(wc?`<li class="wc"><span>Khởi động: ${warmFor(p).map(e=>EX[e].n.toLowerCase()).join(", ")}</span><span>khoảng ${seqMin(warmFor(p))} phút</span></li>`:"")+p.ex.map(e=>`<li><span>${EX[e].n}</span><span>${EX[e].rep}${p.r>1?" · "+p.r+" hiệp":""}</span></li>`).join("")+(wc?`<li class="wc"><span>Giãn cơ: ${coolFor(p).map(e=>EX[e].n.toLowerCase()).join(", ")}</span><span>khoảng ${seqMin(coolFor(p))} phút</span></li>`:"");
- const rest=WEEK[TODAY]==="rest",own=plan!==sched();
- $("today").innerHTML=`<p class="dow">${DN[TODAY]} · hôm nay</p><h2>${rest&&!own?"Ngày nghỉ":p.n}</h2><p>${rest&&!own?"Có thể giãn cơ nhẹ nếu muốn · "+mins(p)+" phút":p.d+" · khoảng "+mins(p)+" phút"}${own?" · bạn đã đổi bài hôm nay":""}</p>`;
- $("start").textContent=rest&&!own?"Giãn cơ nhẹ":"Bắt đầu";
- const opts=PLANS.map(x=>`<option value="${x.id}">${x.n}</option>`).join("")+'<option value="rest">Nghỉ</option>';
- $("week").innerHTML=[1,2,3,4,5,6,0].map(d=>`<label class="wrow${d===TODAY?" now":""}"><span>${DN[d]}</span><select data-d="${d}">${opts}</select></label>`).join("");
- $("week").querySelectorAll("select").forEach(s=>s.value=WEEK[s.dataset.d]);}
-$("week").addEventListener("change",e=>{const s=e.target.closest("select");if(!s)return;const d=+s.dataset.d,old=sched();WEEK[d]=s.value;store.set("tt-week",WEEK);if(d===TODAY&&plan===old){plan=sched();store.set("tt-pick",null)}drawPlans()});
-$("plans").addEventListener("click",e=>{const b=e.target.closest(".plan");if(!b)return;plan=b.dataset.p;store.set("tt-pick",{d:TKEY,p:plan});drawPlans();$("moreP").open=false;scrollTo(0,0)});
-$("wc").value=WC?"1":"0";$("autocam").value=AC?"1":"0";$("camres").value=CAMLO?"1":"0";
-for(const id of ["work","rest","prep","wc","autocam","camres"])$(id).addEventListener("change",()=>{WC=$("wc").value==="1";AC=$("autocam").value==="1";CAMLO=$("camres").value==="1";store.set("tt-set",{w:+$("work").value,r:+$("rest").value,pr:+$("prep").value,wc:WC?1:0,cam:AC?1:0,lo:CAMLO?1:0});drawPlans()});
-drawPlans();
-
-/* player */
-let steps=[],idx=0,end=0,left=0,paused=false,tick=null,ac=null,lock=null,lastBeep=-1;
-const C=2*Math.PI*52;$("arc").style.strokeDasharray=C;
-function build(p){const W=p.wk||+$("work").value,r=p.rs||+$("rest").value,s=[];if(WC&&p.id!=="vd-gian"){const W=warmFor(p);s.push({k:"prep",d:+$("prep").value,e:W[0],lab:"Chuẩn bị khởi động"});s.push(...seq(W,"warm"));s.push({k:"rest",d:15,e:p.ex[0],lab:"Nghỉ, chuẩn bị vào bài"})}else s.push({k:"prep",d:+$("prep").value,e:p.ex[0],lab:"Chuẩn bị"});
- for(let i=0;i<p.r;i++){p.ex.forEach((e,j)=>{
-  const w=(p.dur&&p.dur[e])||W;
-  if(EX[e].side){s.push({k:"work",d:w,e,sd:"bên trái",rd:i+1});s.push({k:"rest",d:5,e,lab:"Đổi bên",sw:1});s.push({k:"work",d:w,e,sd:"bên phải",rd:i+1})}
-  else s.push({k:"work",d:w,e,rd:i+1});
-  const last=j===p.ex.length-1;
-  if(!(last&&i===p.r-1))s.push({k:"rest",d:last?(p.rb||45):r,e:p.ex[(j+1)%p.ex.length],lab:last?"Nghỉ giữa vòng":"Nghỉ"});
- })}
- if(WC&&p.id!=="vd-gian"){const c=coolFor(p);s.push({k:"rest",d:15,e:c[0],lab:"Nghỉ, chuẩn bị giãn cơ"});s.push(...seq(c,"cool"))}
- return s}
-/* beat music, synthesized live */
-const MU={bpm:+store.get("tt-bpm",120),on:true,next:0,step:0,timer:null,lvl:1,out:null,noise:null};
-const PROG=[[55,220,261.6,329.6],[43.65,174.6,220,261.6],[65.41,261.6,329.6,392],[49,196,246.9,293.7]];
-function mInit(){if(MU.out||!ac)return;MU.out=ac.createGain();MU.out.gain.value=.55;MU.out.connect(ac.destination);
- const n=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;MU.noise=n}
-function env(node,t,v,len){const g=ac.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+len);node.connect(g);g.connect(MU.out);return g}
-function kick(t){const o=ac.createOscillator();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);env(o,t,.9,.32);o.start(t);o.stop(t+.35)}
-function nz(t,f,type,v,len){const s=ac.createBufferSource();s.buffer=MU.noise;const b=ac.createBiquadFilter();b.type=type;b.frequency.value=f;s.connect(b);env(b,t,v,len);s.start(t);s.stop(t+len+.02)}
-function tone(t,f,type,v,len,cut){const o=ac.createOscillator();o.type=type;o.frequency.value=f;let n=o;if(cut){const b=ac.createBiquadFilter();b.type="lowpass";b.frequency.value=cut;o.connect(b);n=b}env(n,t,v,len);o.start(t);o.stop(t+len+.02)}
-function playStep(i,t){const c=PROG[Math.floor(i/16)%4],s=i%16,hi=MU.lvl>.5,six=60/MU.bpm/4;
- if(hi&&s%4===0)kick(t);
- if(s%4===2)nz(t,8000,"highpass",hi?.22:.12,.05);
- if(hi&&(s===4||s===12))nz(t,1500,"bandpass",.5,.14);
- if(s===0||s===8)tone(t,c[0],"sawtooth",hi?.28:.14,six*6,500);
- if(s===0)c.slice(1).forEach(f=>tone(t,f,"triangle",.05,six*15));
- if(hi&&s%2===0)tone(t,c[1+(s/2)%3]*2,"square",.025,six*.9,2400)}
-function mTick(){if(!ac||!MU.out)return;while(MU.next<ac.currentTime+.12){playStep(MU.step,MU.next);MU.step++;MU.next+=60/MU.bpm/4}}
-function mStart(){if(!MU.on||!ac||MU.bpm===0)return;try{if(ac.state!=="running")ac.resume()}catch(e){}mInit();if(MU.timer)return;MU.next=ac.currentTime+.05;MU.step=0;MU.timer=setInterval(mTick,25)}
-function mStop(){clearInterval(MU.timer);MU.timer=null}
-function mBtn(){$("mus").textContent=MU.on&&MU.bpm?"Nhạc: bật":"Nhạc: tắt"}
-function beep(f,len){if(!ac)return;try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);o.start();o.stop(ac.currentTime+len)}catch(e){}}
-function show(){const st=steps[idx],ex=EX[st.e],p=PLANS.find(x=>x.id===plan);
- const rest=st.k!=="work";
- $("phase").textContent=st.k==="work"?(st.ph==="warm"?"Khởi động":st.ph==="cool"?"Giãn cơ":st.rd?"Tập · vòng "+st.rd+"/"+p.r:"Tập"):st.lab;
- $("phase").classList.toggle("rest",rest);$("ring").classList.toggle("rest",rest);
- $("exName").textContent=(rest&&!st.sw?"Tiếp: ":"")+ex.n;
- const HOLD=["plank","wallsit","vacuum","walltwist","stepjack","climber","lateralwalk"];
- $("exRep").textContent=(st.sd?st.sd[0].toUpperCase()+st.sd.slice(1)+" · ":"")+(st.ph==="warm"?"Làm nhẹ, liên tục":st.ph==="cool"?"Giữ yên, thở sâu":"Mục tiêu "+ex.rep)+(st.k==="work"&&!st.ph&&!HOLD.includes(st.e)?" · nhịp chậm 2 giây lên, 2 giây xuống":"")+(st.ph==="warm"&&!/^wu_/.test(st.e)?" · khởi động nhẹ, chưa cần dây":"");
- $("figP").dataset.ex=st.e;if($("plus")){$("plus").hidden=st.k==="work";$("plus").textContent=st.k==="prep"?"+15 giây chuẩn bị":"+15 giây nghỉ"}MU.lvl=st.k==="work"?1:.3;
- $("cueList").innerHTML=ex.cues.map(c=>`<li>${c}</li>`).join("");
- let n=steps.slice(idx+1).find(x=>x.k==="work");$("next").textContent=n?"Sau đó: "+EX[n.e].n+(n.sd?" ("+n.sd+")":""):"Bài cuối cùng!";
- const works=steps.filter(x=>x.k==="work").length,dn=steps.slice(0,idx).filter(x=>x.k==="work").length;
- $("pos").textContent="Bài "+Math.min(dn+1,works)+"/"+works;$("prog").style.width=(dn/works*100)+"%";}
-function go(i){if(typeof CAM!=="undefined")CAM.auto=false;if(!paused)mStart();idx=i;if(idx>=steps.length)return finish();left=steps[idx].d*1000;end=Date.now()+left;lastBeep=-1;show();beep(steps[idx].k==="work"?880:520,.35);loop();saveProg()}
-function loop(){if(paused)return;left=Math.max(0,end-Date.now());const st=steps[idx],sec=Math.ceil(left/1000);
- $("time").textContent=sec;if($("player").classList.contains("camfull")){$("hTime").textContent=sec;$("hPh").textContent=$("phase").textContent;$("hName").textContent=$("exName").textContent;$("hPause").textContent=$("pause").textContent}$("arc").style.strokeDashoffset=C*(1-left/(st.d*1000));
- if(sec<=3&&sec>0&&sec!==lastBeep){lastBeep=sec;beep(660,.12)}
- if(left<=0){const nx=steps[idx+1];
-  if(st.k!=="work"&&CAM.on&&CAM.inPlayer&&nx&&nx.k==="work"&&!poseReady()&&(st.ext||0)<6){st.ext=(st.ext||0)+1;st.d+=10;end=Date.now()+10000;lastBeep=-1;
-   $("phase").textContent="Chưa vào tư thế · +10 giây";beep(440,.25);say("Chưa vào tư thế, thêm 10 giây. "+RHINT[rtype(nx.e)],1);return}
-  return go(idx+1)}}
-function poseReady(){return performance.now()-(CAM.readyAt||0)<900}
-async function start(res){if(res&&res.p){plan=res.p;$("work").value=res.w;$("rest").value=res.r;drawPlans()}const p=PLANS.find(x=>x.id===plan);if(p.vid&&!res){openVid(p);return}steps=build(p);paused=false;$("pause").textContent="Tạm dừng";
- try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
- try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
- MU.on=MU.bpm>0;mBtn();mStart();
- try{lock=await navigator.wakeLock.request("screen")}catch(e){}
- $("ctl").hidden=false;$("tools").hidden=false;$("player").hidden=false;restoreStage();clearInterval(tick);if(res&&res.p&&res.i<steps.length){go(res.i);left=Math.min(res.l,steps[idx].d*1000);end=Date.now()+left;setPause(true);loop0()}else go(0);tick=setInterval(loop,200);if(AC&&!CAM.inPlayer)camInPlayer()}
-function loop0(){$("time").textContent=Math.ceil(left/1000);$("arc").style.strokeDashoffset=C*(1-left/(steps[idx].d*1000))}
-function saveProg(){if(!steps.length||idx>=steps.length||$("player").hidden)return;const W=steps.filter(x=>x.k==="work");store.set("tt-resume",{p:plan,i:idx,l:Math.round(paused?left:Math.max(0,end-Date.now())),w:$("work").value,r:$("rest").value,t:Date.now(),n:W.length,dn:steps.slice(0,idx).filter(x=>x.k==="work").length})}
-function drawResume(){const r=store.get("tt-resume",null),b=$("resume"),p=r&&PLANS.find(x=>x.id===r.p);if(!p||Date.now()-r.t>864e5){b.hidden=true;return}b.hidden=false;b.textContent="Tập tiếp: "+p.n+" · bài "+Math.min(r.dn+1,r.n)+"/"+r.n}
-$("resume").addEventListener("click",()=>start(store.get("tt-resume",null)));
-addEventListener("visibilitychange",()=>{if(document.hidden)saveProg();else if(!$("player").hidden&&!paused)mStart()});addEventListener("pagehide",saveProg);
-const stageHTML=$("stage").innerHTML;
-function restoreStage(){if(!$("time")){$("stage").innerHTML=stageHTML;$("arc").style.strokeDasharray=C}}
-function stop(){saveProg();mStop();if(CAM.inPlayer)camOutPlayer();setFull(false);clearInterval(tick);tick=null;try{lock&&lock.release()}catch(e){}lock=null;$("player").hidden=true;drawResume()}
-function finish(){store.set("tt-resume",null);mStop();if(CAM.inPlayer)camOutPlayer();setFull(false);clearInterval(tick);const p=PLANS.find(x=>x.id===plan);
- const h=store.get("tt-hist",[]);h.push({t:Date.now(),p:p.id,m:mins(p)});store.set("tt-hist",h.slice(-200));week();beep(988,.6);
- $("prog").style.width="100%";$("ctl").hidden=true;$("tools").hidden=true;$("guide").hidden=true;
- $("stage").innerHTML=`<div class="done"><h2>Xong rồi!</h2><p>${esc(p.n)} · khoảng ${mins(p)} phút</p><p class="mute">Nhớ giãn cơ 5 phút và uống nước nhé.</p><button class="go" id="fin">Về trang chính</button></div>`;
- $("fin").addEventListener("click",stop)}
-function openVid(p){$("vpName").textContent=p.n;$("vpFrame").innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${p.vid}?playsinline=1&rel=0&autoplay=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Video tập theo"></iframe><div class="clip"><a class="yt" href="https://www.youtube.com/watch?v=${p.vid}" target="_blank" rel="noopener">Mở video trên YouTube ↗</a></div>`;$("vp").hidden=false;try{lock=null;navigator.wakeLock&&navigator.wakeLock.request("screen").then(l=>lock=l).catch(()=>{})}catch(e){}}
-function closeVid(){$("vp").hidden=true;$("vpFrame").innerHTML="";try{lock&&lock.release()}catch(e){}lock=null}
-$("vpQuit").addEventListener("click",closeVid);
-$("vpDone").addEventListener("click",()=>{const p=PLANS.find(x=>x.id===plan);const hh=store.get("tt-hist",[]);hh.push({t:Date.now(),p:p.id,m:p.min});store.set("tt-hist",hh.slice(-200));week();closeVid();$("today").insertAdjacentHTML("beforeend",'<p style="color:var(--rest);margin-top:8px">Đã ghi nhận buổi tập hôm nay.</p>')});
-$("start").addEventListener("click",()=>start());
-$("start").addEventListener("click",unlockSay);$("resume").addEventListener("click",unlockSay);$("pcam").addEventListener("click",unlockSay);
-function voxBtn(){$("vox").textContent="Nhắc: "+({voice:"giọng đọc",beep:"tiếng bíp",off:"tắt"})[CAM.vmode]}
-$("vox").addEventListener("click",()=>{CAM.vmode={voice:"beep",beep:"off",off:"voice"}[CAM.vmode];store.set("tt-vmode",CAM.vmode);voxBtn();try{speechSynthesis.cancel()}catch(e){}if(CAM.vmode==="voice"){unlockSay();say("Đã bật giọng đọc",1)}else if(CAM.vmode==="beep")say("Tốt",1)});drawResume();
-$("bpm").value=String(MU.bpm);$("bpm").addEventListener("change",()=>{MU.bpm=+$("bpm").value;store.set("tt-bpm",MU.bpm)});
-$("mus").addEventListener("click",()=>{if(!MU.bpm){MU.bpm=120;$("bpm").value="120";store.set("tt-bpm",120)}MU.on=!MU.on;mBtn();if(MU.on&&!paused)mStart();else mStop()});
-$("quit").addEventListener("click",stop);
-function setPause(v){if(!steps.length||paused===v)return;paused=v;if(paused){mStop();left=Math.max(0,end-Date.now());$("pause").textContent="Tiếp tục"}else{mStart();end=Date.now()+left;$("pause").textContent="Tạm dừng"}saveProg()}
-$("pause").addEventListener("click",()=>{CAM.auto=false;setPause(!paused)});
-let gWasPaused=false;
-function openGuide(){const st=steps[idx];if(!st)return;const k=st.e,e=EX[k];gWasPaused=paused;setPause(true);
- $("gName").textContent=e.n;$("gRep").textContent=(st.sd?st.sd[0].toUpperCase()+st.sd.slice(1)+" · ":"")+"Mục tiêu "+e.rep;$("gFig").dataset.ex=k;
- $("gHow").innerHTML=e.how.map(x=>`<li>${x}</li>`).join("");$("gOk").innerHTML=e.cues.map(x=>`<li>${x}</li>`).join("");$("gBad").innerHTML=e.err.map(x=>`<li>${x}</li>`).join("");
- $("gClip").innerHTML=vframe(k)+`<div class="clip">${yt(k)}</div>`;
- $("guide").hidden=false;$("guide").scrollTop=0}
-function closeGuide(){$("guide").hidden=true;$("gClip").innerHTML="";if(!gWasPaused)setPause(false)}
-$("guideBtn").addEventListener("click",openGuide);$("gClose").addEventListener("click",closeGuide);$("gClose2").addEventListener("click",closeGuide);
-$("player").addEventListener("click",e=>{if(e.target.closest("#figP"))openGuide();if(e.target.closest("#plus")&&steps[idx]){steps[idx].d+=15;if(paused){left+=15000;loop0()}else{end+=15000;loop()}}});
-$("skip").addEventListener("click",()=>{paused=false;$("pause").textContent="Tạm dừng";go(idx+1)});
-$("back").addEventListener("click",()=>{paused=false;$("pause").textContent="Tạm dừng";go(Math.max(0,idx-1))});
-
-/* library */
-const AREAS=["Tất cả","Khởi động","Mông","Đùi","Tay","Bụng","Toàn thân","Giãn cơ"],BANDS=["Tất cả","Có dây","Không dây"];
-let fa="Tất cả",fb="Tất cả";
-function chips(el,arr,cur){el.innerHTML=arr.map(a=>`<button aria-pressed="${a===cur}" data-v="${a}">${a}</button>`).join("")}
-function drawLib(){chips($("areas"),AREAS,fa);chips($("bands"),BANDS,fb);
- const ids=Object.keys(EX).filter(k=>(fa==="Tất cả"||EX[k].a.includes(fa))&&(fb==="Tất cả"||(fb==="Có dây")===!!EX[k].band));
- $("lib").innerHTML=ids.map(k=>{const e=EX[k];return `<details><summary><h3>${e.n}</h3><span class="rp">${e.rep}</span><div class="tags">${e.a.map(a=>`<span>${a}</span>`).join("")}${e.band?'<span class="band">Dây kháng lực</span>':""}${e.eq?'<span class="band">'+e.eq+'</span>':""}</div></summary><div class="body">${fig(k)}${yt(k)}<h4>Cách tập</h4><ol>${e.how.map(x=>`<li>${x}</li>`).join("")}</ol><h4>Tư thế đúng</h4><ul class="ok">${e.cues.map(x=>`<li>${x}</li>`).join("")}</ul><h4>Lỗi hay gặp</h4><ul class="bad">${e.err.map(x=>`<li>${x}</li>`).join("")}</ul></div></details>`}).join("")||'<p class="mute">Không có bài phù hợp.</p>'}
-$("areas").addEventListener("click",e=>{const b=e.target.closest("button");if(b){fa=b.dataset.v;drawLib()}});
-$("bands").addEventListener("click",e=>{const b=e.target.closest("button");if(b){fb=b.dataset.v;drawLib()}});
-$("lib").addEventListener("toggle",e=>{const d=e.target;if(d.open&&!d.dataset.v){const k=d.querySelector("[data-ex]");if(k){d.querySelector(".body").insertAdjacentHTML("afterbegin",vframe(k.dataset.ex));d.dataset.v=1}}},true);
-$("lib").addEventListener("click",e=>{const b=e.target.closest("[data-check]");if(!b)return;$("pcEx").value=b.dataset.check;drawPc();location.hash="tu-the";scrollTo(0,0)});
-drawLib();
-
-/* posture check */
-$("pcEx").innerHTML=Object.keys(EX).map(k=>`<option value="${k}">${EX[k].n}</option>`).join("");
-function drawPc(){const k=$("pcEx").value,e=EX[k];$("pcFig").innerHTML=fig(k)+yt(k);$("pcCues").innerHTML=e.cues.map(x=>`<li>${x}</li>`).join("");$("pcErr").innerHTML=e.err.map(x=>`<li>${x}</li>`).join("")}
-$("pcEx").addEventListener("change",drawPc);drawPc();
-
-/* ===== live camera pose coaching (MediaPipe Pose Landmarker, runs on-device) ===== */
-const MP="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-const MODEL="https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
-const CAM={lm:null,stream:null,on:false,raf:0,cur:null,n:0,st:"up",dip:false,hold:0,holdT:0,cnt:{},msg:"",flash:"",flashT:0,lastSay:0,said:"",voice:true,vmode:store.get("tt-vmode",store.get("tt-voice",true)===false?"off":"voice"),inPlayer:false};
-const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32]];
-const SIDE={L:{sh:11,el:13,wr:15,hip:23,kn:25,an:27},R:{sh:12,el:14,wr:16,hip:24,kn:26,an:28}};
-function J(L,W,H){const P=i=>[L[i].x*W,L[i].y*H],v=i=>L[i].visibility??1,d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
- const sv=s=>Object.values(SIDE[s]).reduce((t,i)=>t+v(i),0),S=sv("L")>=sv("R")?SIDE.L:SIDE.R,O=S===SIDE.L?SIDE.R:SIDE.L;
- const ang=(a,b,c)=>{const A=P(a),B=P(b),C=P(c),x1=A[0]-B[0],y1=A[1]-B[1],x2=C[0]-B[0],y2=C[1]-B[1];return Math.acos(Math.max(-1,Math.min(1,(x1*x2+y1*y2)/(Math.hypot(x1,y1)*Math.hypot(x2,y2)||1))))*180/Math.PI};
- const torso=d(P(S.sh),P(S.hip))||1,shW=d(P(11),P(12));
- const o={P,v,d,S,O,ang,torso,shW,
-  kneeA:()=>ang(S.hip,S.kn,S.an),hipA:()=>ang(S.sh,S.hip,S.kn),elA:()=>ang(S.sh,S.el,S.wr),
-  lean:()=>{const a=P(S.sh),b=P(S.hip);return Math.atan2(Math.abs(a[0]-b[0]),b[1]-a[1])*180/Math.PI},
-  facing:()=>shW>torso*.45,
-  valgus:()=>o.facing()&&d(P(25),P(26))<d(P(27),P(28))*.78&&Math.min(ang(23,25,27),ang(24,26,28))<145,
-  line:()=>{const a=P(S.sh),b=P(S.hip),c=P(S.an);const an=ang(S.sh,S.hip,S.an);if(an>=163)return 0;const y=a[1]+(c[1]-a[1])*((b[0]-a[0])/((c[0]-a[0])||1));return b[1]>y?1:-1},
-  need:ks=>ks.every(k=>v(S[k])>.5)};
- return o}
-const sq={need:["hip","kn","an"],m:j=>j.kneeA(),down:105,up:155,shallow:"Ngồi sâu hơn, đùi gần song song sàn",checks:[j=>j.kneeA()<135&&j.lean()>48?"Mở ngực, đừng đổ người về trước":null,j=>j.valgus()?"Đẩy gối ra ngoài theo hướng mũi chân":null]};
-const elb=(down,up,sh,extra)=>({need:["sh","el","wr"],m:j=>j.elA(),down,up,shallow:sh,checks:extra||[]});
-const RULES={
- squat:sq,sumo:sq,
- rlunge:{need:["hip","kn","an"],m:j=>Math.min(j.ang(23,25,27),j.ang(24,26,28)),down:105,up:155,shallow:"Hạ người thấp hơn, hai gối gần 90 độ",checks:[j=>j.lean()>30?"Giữ thân trên thẳng đứng":null]},
- rdl:{need:["sh","hip","kn"],m:j=>j.hipA(),down:120,up:160,shallow:"Gập hông sâu hơn, đẩy mông ra sau",checks:[j=>j.hipA()<150&&j.kneeA()<130?"Gối chỉ hơi chùng, đẩy hông ra sau":null]},
- bridge:{need:["sh","hip","kn"],m:j=>180-j.hipA(),down:22,up:40,shallow:"Đẩy hông cao hơn, siết mông ở trên",checks:[]},
- hipthrust:{need:["sh","hip","kn"],m:j=>180-j.hipA(),down:22,up:40,shallow:"Đẩy hông lên đến khi thân song song sàn",checks:[]},
- kickback:{need:["sh","hip","kn"],m:j=>180-j.hipA(),down:35,up:60,shallow:"Đạp chân cao hơn, ngang hông",checks:[]},
- plank:{need:["sh","hip","an"],hold:1,checks:[j=>{const l=j.line();return l===1?"Siết bụng, đừng võng hông":l===-1?"Hạ mông xuống, người thẳng một đường":null}]},
- climber:{need:["sh","hip","an"],checks:[j=>j.line()===-1&&j.ang(j.S.sh,j.S.hip,j.S.an)<140?"Hạ hông thấp, đừng chổng mông":null]},
- wallsit:{need:["hip","kn","an"],hold:1,checks:[j=>j.kneeA()>112?"Trượt xuống thấp hơn, gối 90 độ":j.kneeA()<72?"Nâng lên một chút, gối 90 độ":null]},
- db_ohx:elb(80,150,"Duỗi thẳng tay hết cỡ",[]),
- ohext:elb(80,150,"Duỗi thẳng tay hết cỡ",[j=>{const a=j.P(j.S.sh),b=j.P(j.S.el);return b[1]<a[1]&&Math.atan2(Math.abs(b[0]-a[0]),a[1]-b[1])*180/Math.PI>35?"Giữ khuỷu tay sát tai, chĩa lên trần":null}]),
- pushdown:elb(95,150,"Đẩy xuống đến khi tay duỗi thẳng",[j=>Math.abs(j.P(j.S.el)[0]-j.P(j.S.hip)[0])>j.torso*.38?"Ép khuỷu tay sát hông":null]),
- tkick:elb(95,150,"Duỗi cẳng tay ra sau hết cỡ",[]),
- dip:elb(100,150,"Hạ người sâu hơn, khuỷu 90 độ",[]),
- pullapart:{need:["sh","wr"],m:j=>3-j.d(j.P(15),j.P(16))/(j.shW||1),down:.8,up:1.6,shallow:"Kéo dây rộng hơn, ép bả vai",checks:[j=>Math.min(j.P(15)[1],j.P(16)[1])>j.P(11)[1]+j.torso*.3?"Nâng tay lên ngang vai":null]},
- stepjack:{need:["sh","wr"],m:j=>(Math.min(j.P(15)[1],j.P(16)[1])-j.P(0)[1])/j.torso,down:0,up:.4,checks:[]},
- legraise:{need:["hip","an"],m:j=>60-j.ang(27,23,28),down:30,up:45,shallow:"Nâng chân cao hơn một chút",checks:[]},
- clamshell:{need:["hip","kn"],m:j=>3-j.d(j.P(25),j.P(26))/(j.d(j.P(23),j.P(24))||1),down:1.4,up:2.1,checks:[]},
- lateralwalk:{need:["hip","kn","an"],checks:[j=>Math.min(j.ang(23,25,27),j.ang(24,26,28))>168?"Hơi khuỵu gối, giữ tư thế nửa ngồi":null]},
- hydrant:{need:["hip","kn"],checks:[]},deadbug:{need:["sh","hip"],checks:[]}
-};
-const NAMES={sh:"vai",el:"khuỷu tay",wr:"cổ tay",hip:"hông",kn:"đầu gối",an:"cổ chân"};
-function curEx(){return CAM.inPlayer&&steps[idx]?steps[idx].e:$("pcEx").value}
-let VV=null;function viVoice(){try{const vs=speechSynthesis.getVoices();VV=vs.find(v=>/^vi/i.test(v.lang))||null}catch(e){}}
-try{viVoice();speechSynthesis.onvoiceschanged=viVoice}catch(e){}
-function say(msg,force){const md=CAM.vmode||"voice";if(md==="off"||!msg)return;
- const ok=/^Tốt|Đã bật/.test(msg);CAM.said=msg;CAM.lastSay=performance.now();
- if(md==="beep"||!window.speechSynthesis){if(ok)beep(880,.12);else{beep(300,.14);setTimeout(()=>beep(300,.14),220)}return}
- const t=force?msg:msg.split(/[.,;]/)[0].trim();
- try{const u=new SpeechSynthesisUtterance(t);u.lang="vi-VN";if(VV)u.voice=VV;u.rate=1.15;
- if(MU.out){try{MU.out.gain.setTargetAtTime(.15,ac.currentTime,.1)}catch(e){}}
- const done=()=>{CAM.speaking=0;if(MU.out)try{MU.out.gain.setTargetAtTime(.55,ac.currentTime,.2)}catch(e){}const v=$("vid");if(CAM.on&&v.paused)v.play().catch(()=>{})};
- u.onend=u.onerror=done;CAM.speaking=1;setTimeout(()=>{if(CAM.speaking)done()},3000);
- setTimeout(()=>{try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){CAM.speaking=0}},0)}catch(e){CAM.speaking=0}}
-function unlockSay(){try{if(window.speechSynthesis&&!CAM.unlocked){const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u);CAM.unlocked=1}}catch(e){}}
-function setUI(stat,cls,msg){const s=$("cStat");s.textContent=stat;s.className="pill "+cls;$("cMsg").textContent=msg;CAM.msg=msg;
- if(msg&&cls==="bad"){const now=performance.now();if(msg!==CAM.said?now-CAM.lastSay>4000:now-CAM.lastSay>9000)say(msg)}}
-const RT={stand:["db_ohx","db_lat","squat","sumo","rlunge","rdl","lateralwalk","ohext","pushdown","tkick","pullapart","stepjack","walltwist","vacuum"],flat:["bridge","hipthrust","clamshell","legraise","deadbug","plank","climber","kickback","hydrant"],kneel:["kneelthrust"],seat:["seatext","dip"],wall:["wallsit"],any:["wu_shroll","wu_hug","wu_twist","st_chest","st_cobra","st_side","wu_march","wu_arm","wu_hip","wu_swing","wu_catcow","st_tri","st_cross","st_quad","st_ham","st_pig","st_f4","st_but","st_hip","st_kid"]};
-const RHINT={any:"Vào tư thế như hình mẫu",stand:"Đứng thẳng, thấy toàn thân trong khung",flat:"Nằm hoặc chống xuống sàn, nghiêng người với camera",kneel:"Quỳ thẳng trên hai gối",seat:"Ngồi lên ghế, nghiêng người với camera",wall:"Dựa lưng vào tường, hạ xuống tới khi gối gần 90 độ"};
-function rtype(k){for(const t in RT)if(RT[t].includes(k))return t;return "stand"}
-function inPose(j,t){const ln=j.lean(),kn=j.kneeA(),hp=j.hipA();
- if(t==="stand")return ln<30&&kn>145&&hp>140;
- if(t==="flat")return ln>55;
- if(t==="kneel")return ln<40&&kn<130;
- if(t==="seat")return ln<40&&hp<130&&kn<150;
- if(t==="wall")return ln<30&&kn<118;return true}
-function inWork(){return CAM.inPlayer&&steps[idx]&&steps[idx].k==="work"}
-function autoStop(msg,sp){if(paused)return;say(sp||msg.replace("Tạm dừng · ","Tạm dừng, "),1);CAM.auto=true;CAM.okSince=0;setPause(true);$("phase").textContent=msg;$("phase").classList.add("rest");beep(330,.3)}
-function autoGuard(issue){if(!inWork())return;const now=performance.now();
- if(issue){CAM.okSince=0;if(!paused)autoStop("Tạm dừng · sửa tư thế",issue.split(/[.,;]/)[0].trim())}
- else if(CAM.auto&&paused){if(!CAM.okSince)CAM.okSince=now;if(now-CAM.okSince>1200){CAM.auto=false;setPause(false);show();say("Tốt rồi, tập tiếp",1)}}}
-function lostGuard(){if(!inWork())return;CAM.lost=(CAM.lost||0)+1;CAM.okSince=0;if(CAM.lost>20&&!paused)autoStop("Tạm dừng · không thấy bạn trong khung")}
-function evalPose(L,W,H){const k=curEx(),R=RULES[k]||{need:[],checks:[]};
- const stp=CAM.inPlayer&&steps[idx];
- if(stp&&stp.k!=="work"){CAM.cur=null;$("cRep").innerHTML="";const t=rtype(k);
-  if(!L)return setUI("Chưa vào tư thế","wait","Vào khung hình: "+RHINT[t]);
-  const j=J(L,W,H),need=t==="stand"?["sh","hip","kn","an"]:["sh","hip","kn"];
-  const miss=need.filter(n=>j.v(j.S[n])<=.5);
-  if(miss.length)return setUI("Chưa vào tư thế","wait","Chưa thấy rõ "+miss.map(n=>NAMES[n]).join(", ")+". "+RHINT[t]);
-  if(inPose(j,t)){CAM.readyAt=performance.now();return setUI("Đã vào tư thế","ok","Sẵn sàng cho "+EX[k].n)}
-  return setUI("Chưa vào tư thế","wait",RHINT[t])}
- if(k!==CAM.cur){CAM.cur=k;CAM.n=0;CAM.st="up";CAM.dip=false;CAM.hold=0;CAM.cnt={};CAM.said=""}
- if(!L){lostGuard();$("cRep").innerHTML="";return setUI("Không thấy người","wait","Đứng vào khung hình, lùi xa để thấy toàn thân")}
- const j=J(L,W,H);
- const miss=R.need.filter(n=>j.v(j.S[n])<=.5);
- if(miss.length){lostGuard();return setUI("Chưa thấy rõ","wait","Chưa thấy rõ "+miss.map(n=>NAMES[n]).join(", ")+". Lùi xa hoặc xoay người cho camera thấy")}
- let issue=null;R.checks.forEach((c,i)=>{const r=c(j);CAM.cnt[i]=r?(CAM.cnt[i]||0)+1:0;if(r&&CAM.cnt[i]>7&&!issue)issue=r});
- CAM.lost=0;autoGuard(issue);
- const now=performance.now();
- if(R.m){const val=R.m(j);
-  if(CAM.st==="up"&&val<R.up)CAM.dip=true;
-  if(val<R.down)CAM.st="down";
-  if(val>R.up){if(CAM.st==="down"){CAM.n++;beep(740,.08)}else if(CAM.dip&&R.shallow){CAM.flash=R.shallow;CAM.flashT=now}CAM.st="up";CAM.dip=false}
-  $("cRep").innerHTML=CAM.n+"<small>lần</small>"}
- else if(R.hold){if(!issue){CAM.hold+=(now-(CAM.holdT||now))}CAM.holdT=now;$("cRep").innerHTML=Math.floor(CAM.hold/1000)+"s<small>giữ đúng</small>"}
- else $("cRep").innerHTML="";
- if(issue)return setUI("Cần chỉnh","bad",issue);
- if(CAM.flash&&now-CAM.flashT<2500)return setUI("Cần chỉnh","bad",CAM.flash);
- setUI("Tư thế tốt","ok",R.checks.length||R.m?"":"Đang theo dõi, làm theo hình mẫu")}
-function drawSk(L){const v=$("vid"),c=$("cv"),W=v.videoWidth,H=v.videoHeight;if(c.width!==W){c.width=W;c.height=H}const x=c.getContext("2d");x.clearRect(0,0,W,H);if(!L)return;
- const col=$("cStat").classList.contains("bad")?"#ff5b45":"#ffb36b";x.lineWidth=Math.max(3,W/120);x.strokeStyle=col;x.lineCap="round";
- for(const [a,b] of BONES){if((L[a].visibility??1)<.4||(L[b].visibility??1)<.4)continue;x.beginPath();x.moveTo(L[a].x*W,L[a].y*H);x.lineTo(L[b].x*W,L[b].y*H);x.stroke()}
- x.fillStyle="#fbeee9";for(const i of [0,11,12,13,14,15,16,23,24,25,26,27,28]){if((L[i].visibility??1)<.4)continue;x.beginPath();x.arc(L[i].x*W,L[i].y*H,x.lineWidth*1.1,0,7);x.fill()}}
-let lastTs=0;
-async function camRestart(){if(CAM.fixing)return;CAM.fixing=1;try{if(CAM.stream)CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=await navigator.mediaDevices.getUserMedia({video:CAMLO?{facingMode:"user",width:{ideal:320},height:{ideal:240},frameRate:{ideal:15,max:20}}:{facingMode:"user",width:{ideal:480},height:{ideal:360}},audio:false});const v=$("vid");v.srcObject=CAM.stream;await v.play()}catch(e){}CAM.lastT=-1;CAM.stuckAt=0;CAM.fixing=0}
-function camWatch(v){const now=performance.now();if(v.paused){v.play().catch(()=>{})}
- const tr=CAM.stream&&CAM.stream.getVideoTracks()[0];if(tr&&tr.readyState==="ended")return camRestart();
- if(v.currentTime!==CAM.lastT){CAM.lastT=v.currentTime;CAM.stuckAt=0;return}
- if(!CAM.stuckAt){CAM.stuckAt=now;return}
- if(now-CAM.stuckAt>800)v.play().catch(()=>{});if(now-CAM.stuckAt>2500)camRestart()}
-function camLoop(){if(!CAM.on)return;const v=$("vid");camWatch(v);
- if(v.readyState>=2&&CAM.lm&&!CAM.speaking){let ts=performance.now();if(ts<=lastTs)ts=lastTs+1;lastTs=ts;
-  try{const r=CAM.lm.detectForVideo(v,ts);const L=r.landmarks&&r.landmarks[0];evalPose(L,v.videoWidth,v.videoHeight);drawSk(L)}catch(e){}}
- CAM.raf=requestAnimationFrame(()=>setTimeout(camLoop,CAMLO?110:70))}
-async function loadModel(){if(CAM.lm)return;setUI("Đang tải","wait","Đang tải mô hình nhận diện tư thế (lần đầu khoảng 5–10 giây)…");
- const m=await import(MP+"/vision_bundle.mjs");const fs=await m.FilesetResolver.forVisionTasks(MP+"/wasm");
- const opt=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:"VIDEO",numPoses:1});
- try{CAM.lm=await m.PoseLandmarker.createFromOptions(fs,opt("GPU"))}catch(e){CAM.lm=await m.PoseLandmarker.createFromOptions(fs,opt("CPU"))}}
-const INAPP=/FBAN|FBAV|FB_IAB|Instagram|Zalo|Line\/|Messenger|MicroMessenger|TikTok|Claude/i.test(navigator.userAgent);
-const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
-async function camOn(){if(CAM.on)return;$("camBtn").disabled=true;$("idle").textContent="Đang mở camera…";
- try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("Trình duyệt này không hỗ trợ camera, hoặc trang chưa mở qua https.");
-  CAM.stream=await navigator.mediaDevices.getUserMedia({video:CAMLO?{facingMode:"user",width:{ideal:320},height:{ideal:240},frameRate:{ideal:15,max:20}}:{facingMode:"user",width:{ideal:480},height:{ideal:360}},audio:false});
-  const v=$("vid");v.srcObject=CAM.stream;await v.play();$("idle").hidden=true;
-  await loadModel();CAM.on=true;$("camBtn").textContent="Tắt camera";$("pcam")&&($("pcam").textContent="Tắt camera");camLoop();
- }catch(e){camOff();$("idle").hidden=false;const nm=(e&&e.name)||"Lỗi";const tip=INAPP?" Bạn đang mở trang trong trình duyệt của một app khác (Facebook, Zalo, Claude…), trình duyệt này chặn camera. Bấm ⋯ hoặc biểu tượng chia sẻ → Mở bằng Safari/Chrome.":IOS?" Trên iPhone: bấm aA (hoặc biểu tượng bên trái thanh địa chỉ) → Cài đặt trang web → Camera → Cho phép, rồi tải lại trang. Nếu dùng Chrome: Cài đặt iPhone → Chrome → bật Camera.":" Bấm biểu tượng ổ khóa cạnh địa chỉ web → Quyền → Camera → Cho phép, rồi tải lại trang.";
- $("idle").textContent=(e&&e.name==="NotAllowedError"&&window.self!==window.top)?"Camera bị chặn vì app đang mở bên trong một khung khác (ví dụ trong Claude). Hãy mở link vndt1998-netizen.github.io/Hhhhhh bằng Safari hoặc Chrome để dùng camera.":(e&&e.name==="NotAllowedError")?"Trình duyệt đang chặn camera (mã: "+nm+")."+tip:"Không mở được camera (mã: "+nm+": "+((e&&e.message)||e)+")."+((nm==="NotFoundError"||nm==="NotReadableError")?" Có thể app khác đang dùng camera, hãy tắt app đó rồi thử lại.":nm==="TypeError"||nm==="Error"?tip:"")}
- $("camBtn").disabled=false}
-function camOff(){CAM.on=false;cancelAnimationFrame(CAM.raf);if(CAM.stream)CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null;$("vid").srcObject=null;
- const c=$("cv");c.getContext("2d").clearRect(0,0,c.width,c.height);$("idle").hidden=false;$("idle").textContent='Bấm "Bật camera" để bắt đầu.';
- $("camBtn").textContent="Bật camera";$("pcam")&&($("pcam").textContent="Camera chỉnh tư thế");setUI("Chưa bật","","");$("cRep").innerHTML="";try{speechSynthesis.cancel()}catch(e){}}
-voxBtn();
-$("camBtn").addEventListener("click",()=>CAM.on?camOff():camOn());
-function vBtn(){$("voiceBtn").textContent="Đọc góp ý: "+(CAM.voice?"bật":"tắt")}vBtn();
-$("voiceBtn").addEventListener("click",()=>{CAM.voice=!CAM.voice;store.set("tt-voice",CAM.voice);vBtn();if(!CAM.voice)try{speechSynthesis.cancel()}catch(e){}});
-/* camera inside the workout player */
-function camToPlayer(on){CAM.inPlayer=on;const box=$("camBox");if(on){$("figP").hidden=true;$("figP").after(box)}else{$("camHome").appendChild(box);$("figP").hidden=false}}
-function setFull(v){$("player").classList.toggle("camfull",!!v);$("pfull").textContent=v?"Thu nhỏ camera":"Camera toàn màn hình";if(v){$("hTime").textContent=$("time").textContent;$("hPh").textContent=$("phase").textContent;$("hName").textContent=$("exName").textContent;$("hPause").textContent=$("pause").textContent}}
-async function camInPlayer(){camToPlayer(true);$("pcam").textContent="Tắt camera";$("pfull").hidden=false;await camOn();if(CAM.inPlayer){$("pcam").textContent="Tắt camera";if(CAM.on)setFull(true)}}
-function camOutPlayer(){camOff();camToPlayer(false);setFull(false);$("pfull").hidden=true;$("pcam").textContent="Camera chỉnh tư thế"}
-$("pcam").addEventListener("click",()=>{if(CAM.inPlayer)camOutPlayer();else camInPlayer()});
-$("pfull").addEventListener("click",()=>setFull(!$("player").classList.contains("camfull")));
-$("hMin").addEventListener("click",()=>setFull(false));$("hPause").addEventListener("click",()=>{$("pause").click();$("hPause").textContent=$("pause").textContent});$("hSkip").addEventListener("click",()=>$("skip").click());
-}
-</script>
+<script src="data.js"></script>
+<script src="coach.js"></script>
+<script src="sound.js"></script>
+<script src="camera.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
