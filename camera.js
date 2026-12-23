@@ -4,9 +4,9 @@
 const Cam=(()=>{
 const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32]],JOINTS=[0,11,12,13,14,15,16,23,24,25,26,27,28];
 const MAX=320;
-let vid,cv,cx,small,sx,stream=null,gen=0,worker=null,ready=false,wait=0,sent=0,timer=0,guard=0,ms=60,mode="",progress=0,restarts=0,lastT=-1,still=0,moves=0,tries=0,reopened=0;
+let vid,cv,cx,small,sx,stream=null,gen=0,worker=null,ready=false,wait=0,sent=0,timer=0,guard=0,ms=60,mode="",progress=0,restarts=0,inPage=false,lastErr="",lastT=-1,still=0,moves=0,tries=0,reopened=0;
 const cam={on:false,active:true,slow:false,bad:false,onPose(){},onState(){},
-  get ready(){return ready},get mode(){return mode},get ms(){return Math.round(ms)},get progress(){return progress},get fresh(){return cam.on&&ready&&performance.now()-cam.at<1500},at:0};
+  get ready(){return ready},get mode(){return mode},get where(){return inPage?"trang":"riêng"},get ms(){return Math.round(ms)},get progress(){return progress},get fresh(){return cam.on&&ready&&performance.now()-cam.at<1500},at:0};
 function setup(v,c){vid=v;cv=c;cx=c.getContext("2d");small=document.createElement("canvas");sx=small.getContext("2d",{alpha:false})}
 const ask=()=>navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"user",width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}}});
 const drop=s=>{if(s)s.getTracks().forEach(t=>t.stop())};
@@ -24,24 +24,28 @@ async function open(){
   stream=s;vid.srcObject=s;cam.on=true;cam.at=0;vid.play().catch(()=>{});
   clearInterval(guard);guard=setInterval(check,1000);cam.onState(ready?"ready":"loading");if(!worker)start("GPU");pump();return true}
 function close(){gen++;cam.on=false;clearInterval(guard);clearTimeout(timer);drop(stream);stream=null;if(vid)vid.srcObject=null;
-  if(worker){worker.terminate();worker=null}ready=false;wait=0;progress=0;lastT=-1;still=moves=tries=0;wipe();cam.onState("off")}
-/* luồng nhận diện */
+  if(worker){worker.terminate();worker=null}ready=false;wait=0;progress=0;restarts=inPage?1:0;lastT=-1;still=moves=tries=0;wipe();cam.onState("off")}
+/* luồng nhận diện, hoặc chạy ngay trong trang nếu máy không cho chạy riêng */
+function local(){const w={onmessage:null,onerror:null,dead:false,q:[],run:null,terminate(){this.dead=true;if(this.run)this.run({stop:1})},postMessage(d){this.run?this.run(d):this.q.push(d)}};
+  const go=()=>{if(w.dead)return;w.run=PoseEngine(m=>setTimeout(()=>{if(!w.dead)w.onmessage({data:m})}),true);w.q.splice(0).forEach(w.run)};
+  if(typeof PoseEngine==="function")setTimeout(go);else{const s=document.createElement("script");s.src="pose-worker.js";s.onload=go;s.onerror=()=>{if(!w.dead)w.onmessage({data:{fail:"không tải được file"}})};document.head.append(s)}
+  return w}
 function start(want){ready=false;wait=0;
-  let w;try{w=worker=new Worker("pose-worker.js")}catch(e){return fail()}
-  w.onerror=e=>{e.preventDefault&&e.preventDefault();if(w===worker&&!ready)fail()};
+  let w;try{w=worker=inPage?local():new Worker("pose-worker.js")}catch(e){return fail(e&&e.message)}
+  w.onerror=e=>{e.preventDefault&&e.preventDefault();if(w===worker&&!ready)fail(e.message)};
   w.onmessage=e=>{if(w!==worker)return;const d=e.data;
     if(d.progress){progress=d.progress;cam.onState("loading")}
     else if(d.ready){ready=true;mode=d.ready;progress=100;wait=0;cam.onState("ready");pump()}
     else if(d.fail)fail(d.fail);
     else{wait=0;ms=ms*.8+d.ms*.2;cam.at=performance.now();if(cam.on&&cam.active){cam.onPose(d.pose,small.width,small.height,cam.at);draw(d.pose)}
-      const gap=cam.slow?220:100;plan(Math.max(15,Math.max(gap,ms*1.7)-(performance.now()-sent)))}};
+      const gap=inPage?(cam.slow?350:160):cam.slow?220:100;plan(Math.max(15,Math.max(gap,ms*1.7)-(performance.now()-sent)))}};
   w.postMessage({init:want})}
-function fail(){if(worker){worker.terminate();worker=null}ready=false;wait=0;
-  if(cam.on&&restarts<2){restarts++;setTimeout(()=>{if(cam.on&&!worker)start(restarts>1?"CPU":"GPU")},1500)}else if(cam.on)cam.onState("noai")}
+function fail(why){if(why)lastErr=String(why).slice(0,90);if(worker){worker.terminate();worker=null}ready=false;wait=0;
+  if(cam.on&&restarts<3){restarts++;if(restarts>1)inPage=true;setTimeout(()=>{if(cam.on&&!worker)start(restarts>2?"CPU":"GPU")},restarts>1?200:1000)}else if(cam.on)cam.onState("noai",lastErr)}
 const plan=d=>{clearTimeout(timer);timer=setTimeout(pump,d)};
 async function pump(){
   if(!cam.on)return;const now=performance.now();
-  if(wait){if(now-wait>6000)fail();return plan(500)}
+  if(wait){if(now-wait>6000)fail("nhận diện không trả lời");return plan(500)}
   if(!ready||!cam.active||document.hidden||vid.readyState<2||!vid.videoWidth)return plan(250);
   const k=MAX/Math.max(vid.videoWidth,vid.videoHeight),w=Math.round(vid.videoWidth*k),h=Math.round(vid.videoHeight*k);
   if(small.width!==w||small.height!==h){small.width=w;small.height=h}

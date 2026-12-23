@@ -3,7 +3,7 @@
    Nhạc được dựng sẵn thành 1 đoạn lặp, giọng nhắc là file thu sẵn, nên lúc tập máy chỉ việc phát lại. */
 const Sound=(()=>{
 let ac=null,main,pad,drum,fx,voice=null,loading=null,src=[],made=0,busy=false,now=null,queue=[];
-const st={on:true,bpm:120,work:false,paused:false,auto:false,playing:false,mode:"voice"};
+const st={on:true,bpm:120,work:false,paused:false,playing:false,mode:"voice"};
 const AC=()=>window.AudioContext||window.webkitAudioContext,OAC=()=>window.OfflineAudioContext||window.webkitOfflineAudioContext;
 function wake(){if(ac&&ac.state!=="running"&&ac.state!=="closed")ac.resume().catch(()=>{})}
 /* gọi trong lúc người dùng bấm nút, vì iPhone chỉ cho phát tiếng sau khi bấm */
@@ -14,7 +14,7 @@ function open(){
     main=g(0,ac.destination);pad=g(1,main);drum=g(1,main);fx=g(1,ac.destination)}catch(e){ac=null;return}}
   wake();loadVoice()}
 function loadVoice(){if(voice||loading)return;
-  loading=fetch("voice.mp3?v=1").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>{let c=ac;try{c=new(OAC())(1,1,24000)}catch(e){}
+  loading=fetch("voice.mp3?v=2").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>{let c=ac;try{c=new(OAC())(1,1,24000)}catch(e){}
     return new Promise((ok,no)=>{const p=c.decodeAudioData(b,ok,no);if(p&&p.then)p.then(ok,no)})}).then(b=>{voice=b}).catch(()=>{}).finally(()=>{loading=null})}
 /* dựng 4 ô nhịp thành 2 lớp: nền và trống */
 function render(bpm,layer){
@@ -35,7 +35,7 @@ async function music(){
     const t=ac.currentTime+.05;src=[[a,pad],[b,drum]].map(([buf,to])=>{const s=ac.createBufferSource();s.buffer=buf;s.loop=true;s.connect(to);s.start(t);return s});mix()}catch(e){}finally{busy=false;if(st.playing&&st.on&&!src.length&&id!==made)music()}}
 /* một chỗ duy nhất quyết định nhạc to hay nhỏ */
 function mix(){if(!ac)return;const t=ac.currentTime,set=(g,v)=>{try{g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(v,t,.09)}catch(e){}};
-  const loud=!st.on||!st.bpm||!st.playing||(st.paused&&!st.auto)?0:.55;
+  const loud=!st.on||!st.bpm||!st.playing||st.paused?0:.55;
   set(main,loud*(now?.3:1));set(drum,st.work&&!st.paused?1:0);set(pad,st.work&&!st.paused?1:.6)}
 function update(o){Object.assign(st,o);if(o.playing===false){made++;src.forEach(s=>{try{s.stop()}catch(e){}});src=[];hush()}wake();mix();if(st.playing&&st.on)music()}
 function beep(f,d=.15,v=.25,at=0){if(!ac)return;try{const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(fx);o.start(t);o.stop(t+d)}catch(e){}}

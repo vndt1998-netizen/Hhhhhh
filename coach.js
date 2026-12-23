@@ -16,7 +16,14 @@ function pose(a,W,H){
     for(let t=0;t<A.length;t++){const u=A[t]-B[t],v=C[t]-B[t];dot+=u*v;m+=u*u;n+=v*v}
     return Math.acos(Math.max(-1,Math.min(1,dot/(Math.sqrt(m*n)||1))))*deg};
   const each=f=>SIDE.map(f);
-  return {P,V,D,S,ang,torso,front,
+  // hông cao hơn cổ chân bao nhiêu so với thân: đứng 1.1 tới 1.9, quỳ khoảng 0.7, ngồi hoặc nằm gần 0. Không thấy chân thì là null
+  const tall=()=>{const h=(P(S.hip)[1]),v=each(s=>V(s.an)>.4?(P(s.an)[1]-h)/torso:V(s.kn)>.4?(P(s.kn)[1]-h)/torso*1.9:null).filter(x=>x!==null);return v.length?Math.max(...v):null};
+  const s3=Q(S.sh),h3=Q(S.hip),up3=h3[1]-s3[1],t3=Math.hypot(s3[0]-h3[0],up3,s3[2]-h3[2])||1;
+  // có ít nhất một chân đang chống thẳng đứng
+  const legUp=each(s=>{if(V(s.kn)<.4||V(s.an)<.4)return false;const h=P(s.hip),k=P(s.kn),n=P(s.an),t=torso*.3;return k[1]-h[1]>t&&n[1]-k[1]>t&&n[1]-h[1]>Math.abs(n[0]-h[0])*1.3&&ang(s.hip,s.kn,s.an)>142}).some(x=>x);
+  const feet=each(s=>V(s.an)>.4).some(x=>x);
+  const tall3=Math.max(...each(s=>(Q(s.an)[1]-h3[1])/t3)),lean3=Math.atan2(Math.hypot(s3[0]-h3[0],s3[2]-h3[2]),up3)*deg;
+  return {P,V,D,S,ang,torso,front,size:torso/H,tall:tall(),tall3,lean3,legUp,feet,
     knee:()=>ang(S.hip,S.kn,S.an),knees:()=>Math.min(...each(s=>ang(s.hip,s.kn,s.an))),
     hip:()=>ang(S.sh,S.hip,S.kn),hipMax:()=>Math.max(...each(s=>V(s.kn)>.4?ang(s.sh,s.hip,s.kn):0)),
     elbow:()=>front?(ang(11,13,15)+ang(12,14,16))/2:ang(S.sh,S.el,S.wr),
@@ -50,16 +57,22 @@ db_lat:{need:["sh","wr"],m:p=>p.wrists(),down:.28,up:.7,low:"armup",checks:[["to
 pullapart:{need:["sh","wr"],m:p=>-p.D(15,16)/Math.max(p.D(11,12),p.torso*.4),down:-2.3,up:-1.6,low:"wide",checks:[["armup",p=>p.wrists()>.45]]},
 stepjack:{need:["sh","wr"],m:p=>p.wrists(),down:-.2,up:.5,checks:[]}
 };
-const FLAT=["bridge","kickback","clamshell","legraise","hydrant","plank","deadbug","climber"];
-const kind=k=>k==="wallsit"?"wall":FLAT.includes(k)?"flat":"stand";
+/* vị trí phải có của từng bài: nằm hoặc chống tay, xuống sàn, chỉ cần thấy thân trên, tựa tường, còn lại là đứng thấy cả chân */
+const KIND={flat:"bridge kickback clamshell legraise hydrant plank deadbug climber wu_catcow st_f4",floor:"st_ham st_pig st_but st_hip st_kid st_cobra",
+  upper:"db_ohx db_lat ohext pullapart wu_shroll wu_arm wu_hug wu_twist st_tri st_cross st_chest st_side vacuum",wall:"wallsit"};
+const kind=k=>Object.keys(KIND).find(t=>KIND[t].split(" ").includes(k))||"stand";
 /* đồng hồ rò: đúng thì đầy dần, sai thì cạn dần, nên không bị giật vì một khung hình lỗi */
 class Gauge{constructor(on,off=on*.2){this.v=0;this.on=on;this.off=off;this.ok=false}
   feed(yes,dt){this.v=Math.max(0,Math.min(this.on*1.3,this.v+(yes?dt:-dt*1.6)));
     if(!this.ok&&this.v>=this.on)this.ok=true;else if(this.ok&&this.v<=this.off)this.ok=false;return this.ok}}
 class Tracker{
-  constructor(k){this.k=k;this.R=RULES[k]||{need:["sh","hip"],checks:[]};this.g=this.R.checks.map(()=>new Gauge(750));this.gone=new Gauge(2500,300);this.n=0;this.down=false;this.min=Infinity;this.hold=0;this.last=0;this.hint=null;this.val=null}
+  constructor(k){this.k=k;this.R=RULES[k]||{need:["sh","hip"],checks:[]};this.g=this.R.checks.map(()=>new Gauge(750));this.t=kind(k);this.floor=this.t==="flat"||this.t==="floor";this.reset();this.n=0;this.down=false;this.min=Infinity;this.hold=0;this.last=0;this.hint=null;this.val=null}
+  reset(){this.lost=0;this.low=this.floor;this.away=new Gauge(1500,300);this.g.forEach(g=>g.feed(false,1e4));this.hint=null}
   feed(p,now){
-    const dt=this.last?Math.min(now-this.last,400):0;this.last=now;const R=this.R,out={issue:null,hint:null,miss:null,gone:this.gone.feed(!p,dt),rep:false};
+    const dt=this.last?Math.min(now-this.last,400):0;this.last=now;const R=this.R;
+    // nằm sàn hay bị khuất nên chờ lâu hơn, còn thấy đứng dậy rồi mất hình thì dừng nhanh
+    if(p){this.lost=Math.max(0,this.lost-dt*4);this.low=this.floor&&!standing(p)}else this.lost=Math.min(14000,this.lost+dt);
+    const out={issue:null,hint:null,miss:null,gone:this.lost>(this.low?12000:2500),away:this.away.feed(!!p&&misplaced(p,this.t),dt),rep:false};
     if(!p){this.g.forEach(g=>g.feed(false,dt));return out}
     const miss=p.miss(R.need);if(miss.length){out.miss=miss.map(n=>PART[n]).join(", ");this.g.forEach(g=>g.feed(false,dt));return out}
     R.checks.forEach(([key,f],i)=>{if(this.g[i].feed(f(p),dt)&&!out.issue)out.issue=key});
@@ -72,12 +85,22 @@ class Tracker{
     if(this.hint&&now-this.hint.t<2500)out.hint=this.hint.key;
     return out}
 }
+const standing=p=>p.legUp&&p.tall>.95&&p.tall3>.9;
+const NEED={flat:["sh","hip"],floor:["sh","hip"],upper:["sh","hip"],wall:["sh","hip","kn"],stand:["sh","hip","kn"]};
+/* đã vào đúng vị trí để bắt đầu chưa */
 function posed(p,t){const l=p.lean();
-  if(t==="flat")return l>52;
+  if(t==="flat")return (l>52||p.lean3>60)&&!standing(p);
+  if(t==="floor")return p.tall!==null&&!standing(p)&&(l>52||(p.feet?p.tall<.95||p.tall3<.7:p.tall<.5));
   if(t==="wall")return l<32&&p.knee()<125;
-  const h=p.P(p.S.hip)[1],a=p.P(p.S.an)[1];return l<62&&a-h>p.torso*.8}
+  if(t==="upper")return l<75&&p.size<.42&&(p.tall===null||p.tall>.5);
+  return l<80&&p.tall!==null&&p.tall>.95&&p.tall3>.8}
+/* đang tập mà rời hẳn vị trí: đứng dậy giữa bài nằm, ngồi xuống giữa bài đứng, đi lại gần điện thoại */
+function misplaced(p,t){const l=p.lean(),h=p.tall;
+  if(t==="flat"||t==="floor")return l<45&&(standing(p)||h===null&&p.size>.3);
+  if(h===null)return p.size>(t==="upper"?.5:.38);
+  return h<.35&&p.tall3<.5||l>70&&h<.75&&p.tall3<.8}
 class Ready{constructor(k){this.t=kind(k);this.g=new Gauge(600,100);this.last=0}
-  feed(p,now){const dt=this.last?Math.min(now-this.last,400):0;this.last=now;const miss=p?p.miss(this.t==="stand"?["sh","hip","an"]:["sh","hip","kn"]):[];
+  feed(p,now){const dt=this.last?Math.min(now-this.last,400):0;this.last=now;const miss=p?p.miss(NEED[this.t]):[];
     this.g.feed(!!p&&!miss.length&&posed(p,this.t),dt);return {ok:this.g.ok,miss:miss.map(n=>PART[n]).join(", "),none:!p}}}
 return {pose,Tracker,Ready,kind,RULES,Gauge};
 })();

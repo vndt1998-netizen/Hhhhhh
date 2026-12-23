@@ -82,9 +82,11 @@ function route(){const v=location.hash==="#thu-vien"?"thu-vien":"tap";for(const 
 addEventListener("hashchange",()=>{route();scrollTo(0,0)});
 
 /* ---------- buổi tập ---------- */
-let P=null,steps=[],sig="",i=0,left=0,end=0,run=false,auto=false,free=false,timer=0,sec=-1,lock=null,guide=false;
+let P=null,steps=[],sig="",i=0,left=0,end=0,run=false,hold="",holdAt=0,free=false,noai=false,timer=0,sec=-1,lock=null,guide=false;
 let track=null,ready=null,okAt=0,said="",saidAt=0,showing="";
-const st=()=>steps[i],open=()=>P!==null&&steps.length>0,main=s=>!!s&&s.k==="work"&&!s.ph,gate=()=>st()&&st().k!=="work"&&main(steps[i+1]);
+const st=()=>steps[i],open=()=>P!==null&&steps.length>0,main=s=>!!s&&s.k==="work"&&!s.ph;
+/* hold: đồng hồ đứng yên chờ người tập. "place" là chưa vào vị trí, "fix" là đang sai tư thế */
+const live=()=>run&&!hold,watching=()=>$("player").classList.contains("cam")&&!noai;
 const code=s=>{let h=7;for(const c of s.map(x=>x.k[0]+x.e+x.d).join())h=h*31+c.charCodeAt(0)|0;return h};
 async function awake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request("screen")}catch(e){}}
 function asleep(){try{lock&&lock.release()}catch(e){}lock=null}
@@ -92,29 +94,42 @@ function asleep(){try{lock&&lock.release()}catch(e){}lock=null}
 function begin(p,from){
   Sound.st.mode=save.get("tt-vmode",save.get("tt-voice",true)===false?"off":"voice");Sound.open();
   if(p.vid)return openVideo(p);
-  P=p;steps=build(p);sig=code(steps);auto=free=guide=false;
+  P=p;steps=build(p);sig=code(steps);hold="";free=guide=noai=false;
   for(const id of ["guide","done"])$(id).hidden=true;$("player").hidden=false;document.body.classList.add("lock");
-  Sound.st.on=true;Sound.update({playing:true,bpm:S.bpm,paused:false,auto:false});drawSound();awake();
+  Sound.st.on=true;Sound.update({playing:true,bpm:S.bpm,paused:false});drawSound();awake();
   clearInterval(timer);timer=setInterval(tick,200);
-  if(from){go(from.i,from.l);setRun(false)}else{run=true;go(0)}
-  if(S.cam)camOpen()}
+  if(S.cam)camOpen();
+  if(from){run=false;go(from.i,from.l)}else{run=true;go(0)}}
 function go(n,ms){
   i=Math.max(0,n);if(i>=steps.length)return finish();
-  if(auto)run=true;const s=st();auto=free=false;okAt=0;said="";left=ms||s.d*1000;s.t=s.t||s.d;s.x=0;end=Date.now()+left;sec=-1;
-  track=s.k==="work"?new Coach.Tracker(s.e):null;ready=gate()?new Coach.Ready(steps[i+1].e):null;
-  Cam.bad=false;Cam.slow=!(main(s)||ready);Cam.active=run;text("reps","");msg("");if(Cam.ready)pill(track?"Đang theo dõi":ready?"Vào tư thế nhé":"Đang nghỉ");
-  drawStep();if(run)Sound.beep(s.k==="work"?880:520,.3);tick();keep()}
-function setRun(v,a=false){if(!open())return;
-  if(!v&&run)left=Math.max(0,end-Date.now());if(v&&!run)end=Date.now()+left;
-  run=v;auto=!v&&a;Cam.active=!guide&&(v||auto);if(!Cam.active)Cam.wipe();
-  Sound.update({paused:!v,auto});text("pause",v?"Tạm dừng":"Tiếp tục");drawPhase();if(v)awake();keep()}
+  const s=st(),was=ready;hold="";free=false;okAt=0;said="";left=ms||s.d*1000;s.t=s.d;end=Date.now()+left;sec=-1;
+  track=s.k==="work"?new Coach.Tracker(s.e):null;ready=track?was&&was.e===s.e?was:rdy(s.e):steps[i+1]?rdy(steps[i+1].e):null;
+  Cam.bad=false;Cam.slow=!(main(s)||!track);Cam.active=run;text("reps","");msg("");
+  if(Cam.ready)pill(track?"Đang theo dõi":"Đang nghỉ");
+  if(run&&track&&watching()&&!inPlace())setHold("place");
+  drawStep();if(live())Sound.beep(s.k==="work"?880:520,.3);tick();keep()}
+function rdy(e){const r=new Coach.Ready(e);r.e=e;return r}
+const inPlace=()=>Cam.fresh&&!!ready&&ready.g.ok;
+/* đứng đồng hồ chờ bạn, hoặc chạy tiếp khi bạn đã sẵn sàng */
+function setHold(v){if(v===hold)return;if(v&&live())left=Math.max(0,end-Date.now());if(!v&&hold)end=Date.now()+left;
+  if(v&&!hold)holdAt=performance.now();hold=v;okAt=0;if(v==="place"&&track)track.reset();paint();keep()}
+function release(talk){setHold("");msg("");Sound.beep(880,.3);if(talk)Sound.say("ok",true)}
+function setRun(v){if(!open())return;
+  if(!v&&live())left=Math.max(0,end-Date.now());if(v&&!run)end=Date.now()+left;run=v;
+  if(!v)hold="";else if(track&&!free&&watching()&&!hold){ready=rdy(st().e);setHold("place")}
+  Cam.active=!guide&&v;if(!Cam.active)Cam.wipe();paint();if(v)awake();keep()}
+function paint(){Sound.update({paused:!run,work:!!track&&!hold&&st().ph!=="cool"});text("pause",!run?"Tiếp tục":hold?"Tập luôn":"Tạm dừng");$("player").classList.toggle("hold",!!hold);drawPhase()}
 function tick(){
-  if(!open())return;const s=st();if(run)left=Math.max(0,end-Date.now());
+  if(!open())return;const s=st();if(live())left=Math.max(0,end-Date.now());
+  if(hold)waiting();
   const n=Math.ceil(left/1000);
-  if(n!==sec){sec=n;text("time",String(n));$("left").style.transform=`scaleX(${Math.min(1,left/(s.t*1000))})`;if(run&&n<=3&&n>0)Sound.beep(660,.12);if(run&&n%5===0)keep()}
-  if(!run||left>0)return;
-  if(ready&&Cam.fresh&&!ready.g.ok&&s.x<6){s.x++;left=10000;end=Date.now()+left;s.t=10;sec=-1;Sound.say(["add","h_"+ready.t]);drawPhase();return}
-  go(i+1)}
+  if(n!==sec){sec=n;text("time",String(n));$("left").style.transform=`scaleX(${Math.min(1,left/(s.t*1000))})`;if(live()&&n<=3&&n>0)Sound.beep(660,.12);if(live()&&n%5===0)keep()}
+  if(live()&&left<=0)go(i+1)}
+/* chỉ thả đồng hồ khi camera không còn nhận diện được nữa, để không bị kẹt mãi */
+function waiting(){
+  if(!watching())return release();
+  if(!Cam.ready)msg("Đang tải nhận diện tư thế, xong là vào tập");
+  if(performance.now()-Math.max(holdAt,Cam.at)>60000){free=true;release();warn("Camera chưa nhận diện được nên đồng hồ chạy trước")}}
 function drawStep(){
   const s=st(),e=EX[s.e],rest=s.k!=="work";
   text("name",(rest&&!s.sw?"Tiếp: ":"")+e.n);
@@ -122,10 +137,10 @@ function drawStep(){
   const next=steps.slice(i+1).find(x=>x.k==="work"&&(x.e!==s.e||!rest));
   text("goal",rest?(s.sw?"Đổi sang bên phải":e.cues[0]):[s.sd,s.ph==="warm"?"làm nhẹ, liên tục":s.ph==="cool"?"giữ yên, thở sâu":e.rep].filter(Boolean).join(", ")+(next?". Sau đó: "+(next.e===s.e?"đổi bên":short(next.e)):". Động tác cuối"));
   const w=steps.filter(x=>x.k==="work").length,dn=steps.slice(0,i).filter(x=>x.k==="work").length;s.pos=Math.min(dn+1,w)+"/"+w;
-  $("all").style.transform=`scaleX(${dn/w})`;$("plus").hidden=!rest;Sound.update({work:!rest&&s.ph!=="cool"});drawPhase()}
+  $("all").style.transform=`scaleX(${dn/w})`;$("plus").hidden=!rest;paint()}
 function drawPhase(){const s=st();if(!s)return;const base=s.k!=="work"?s.lab:s.ph==="warm"?"Khởi động":s.ph==="cool"?"Giãn cơ":"Vòng "+s.rd+"/"+P.r;
-  text("phase",(auto?"Đang chờ bạn":!run?"Tạm dừng":s.x?"Thêm 10 giây":base)+" - "+s.pos)}
-function keep(){if(!open()||i>=steps.length)return;const w=steps.filter(x=>x.k==="work");save.set("tt-resume",{p:P.id,i,l:Math.round(run?Math.max(0,end-Date.now()):left),sig,t:Date.now(),n:w.length,dn:steps.slice(0,i).filter(x=>x.k==="work").length})}
+  text("phase",(!run?"Tạm dừng":hold?"Đang chờ bạn":base)+" - "+s.pos)}
+function keep(){if(!open()||i>=steps.length)return;const w=steps.filter(x=>x.k==="work");save.set("tt-resume",{p:P.id,i,l:Math.round(live()?Math.max(0,end-Date.now()):left),sig,t:Date.now(),n:w.length,dn:steps.slice(0,i).filter(x=>x.k==="work").length})}
 function drawResume(){const r=save.get("tt-resume",null),p=r&&r.sig!==undefined&&Date.now()-r.t<864e5&&plan(r.p),b=$("resume");
   b.hidden=!p||p.vid||code(build(p))!==r.sig;if(!b.hidden)text("resume","Tập tiếp: "+p.n+", "+Math.min(r.dn+1,r.n)+"/"+r.n)}
 function leave(){clearInterval(timer);Sound.update({playing:false});Cam.close();asleep();P=null;steps=[];track=ready=null;showing="";$("ginfo").innerHTML="";$("pic").innerHTML=""}
@@ -137,51 +152,56 @@ function finish(){const p=P;save.set("tt-resume",null);log(p);Sound.beep(988,.5)
 function pill(t,c=""){text("pill",t);const n="pill "+c;if($("pill").className!==n)$("pill").className=n}
 function msg(t,bad=false){text("msg",t);$("msg").classList.toggle("bad",bad)}
 function remind(k){const now=performance.now();if(now-saidAt<(k===said?9000:3500)||Sound.talking)return;if(Sound.say(k)){said=k;saidAt=now}}
-async function camOpen(){if(!open())return;$("player").classList.add("cam");place();text("cam","Tắt camera");$("mini").hidden=false;await Cam.open()}
+async function camOpen(){if(!open())return;noai=false;$("player").classList.add("cam");place();text("cam","Tắt camera");$("mini").hidden=false;await Cam.open()}
 function place(){const c=$("player").classList;$(c.contains("cam")&&!c.contains("mini")?"mid":"panel").append($("tools"))}
-function camClose(){Cam.close();camOff();msg("");if(auto)setRun(true)}
+function camClose(){Cam.close();camOff();msg("");if(hold)release()}
 function camOff(){$("player").classList.remove("cam","mini");place();text("cam","Bật camera");text("mini","Thu nhỏ");$("mini").hidden=true;text("reps","")}
 let note=0;
+function warn(t){msg(t);clearTimeout(note);note=setTimeout(()=>{if($("msg").textContent===t)msg("")},12000)}
 Cam.onState=(s,why)=>{
   if(s==="opening")pill("Đang mở camera");
-  else if(s==="loading")pill("Đang tải nhận diện"+(Cam.progress?" "+Cam.progress+"%":""));
-  else if(s==="ready")pill("Đã sẵn sàng");
-  else if(s==="noai"){pill("Camera chỉ để soi");msg("Chưa tải được phần nhận diện, bạn vẫn tập bình thường.");clearTimeout(note);note=setTimeout(()=>msg(""),6000)}
-  else if(s==="error"){camOff();msg(why);clearTimeout(note);note=setTimeout(()=>msg(""),12000);if(auto)setRun(true)}
+  else if(s==="loading")pill("Đang tải "+(Cam.progress||0)+"%");
+  else if(s==="ready"){noai=false;pill("Đã sẵn sàng");msg("")}
+  else if(s==="noai"){noai=true;pill("Không nhận diện được");if(hold)release();warn("Máy chưa nhận diện được tư thế nên đồng hồ chạy bình thường"+(why?" ("+why+")":""))}
+  else if(s==="error"){camOff();if(hold)release();warn(why)}
   else if(s==="off")camOff()};
 Cam.onPose=(a,W,H,now)=>{
-  const s=st();if(!s||(!run&&!auto))return;const p=a?Coach.pose(a,W,H):null;
-  if(ready){const r=ready.feed(p,now);Cam.bad=false;
-    if(r.ok){pill("Đã vào tư thế","ok");msg("");if(s.x&&left>3000&&run){left=3000;end=Date.now()+left;sec=-1;Sound.say("ok",true)}}
-    else{pill("Chưa vào tư thế");msg(r.none?SAY.lost[0]:SAY["h_"+ready.t][0])}return}
-  if(!track){pill("Đang nghỉ");return}
-  const o=track.feed(p,now),strict=main(s)&&!free;
-  if(o.rep&&main(s))Sound.beep(740,.08,.16);
+  const s=st();if(!s||!run||guide)return;const p=a?Coach.pose(a,W,H):null;
+  /* đang nghỉ, hoặc đang chờ vào vị trí */
+  if(!track||hold==="place"){if(!ready)return pill("Đang nghỉ");
+    const r=ready.feed(p,now),key=r.none?"lost":"h_"+ready.t;Cam.bad=false;
+    if(r.ok){pill("Đã vào tư thế","ok");msg("");if(hold)release(true);return}
+    pill(r.none?"Không thấy bạn":"Chưa vào tư thế");
+    if(hold||s.k==="prep"||left<9000)msg(SAY[key][0]);
+    if(hold){if(!said){Sound.say(["wait",key]);said=key;saidAt=now}else remind(key)}return}
+  const o=track.feed(p,now),big=main(s);
+  if(o.rep&&big)Sound.beep(740,.08,.16);
   if(track.R.m)text("reps",track.n?track.n+" lần":"");else if(track.R.hold)text("reps",Math.floor(track.hold/1000)+" giây");
-  const key=o.issue||o.hint;Cam.bad=!!o.issue;
-  if(o.issue){pill("Cần chỉnh","bad");msg(SAY[o.issue][0],true)}
-  else if(o.gone){pill("Không thấy bạn");msg(SAY.lost[0])}
-  else if(o.hint){pill("Làm tới thêm","ok");msg(SAY[o.hint][0])}
+  if(!free&&!hold&&(o.gone||o.away)){ready=rdy(s.e);setHold("place");const key=o.gone?"lost":"h_"+ready.t;pill(o.gone?"Không thấy bạn":"Rời vị trí");msg(SAY[key][0]);Sound.say(key);said=key;saidAt=now;return}
+  const issue=big?o.issue:null,key=issue||(big?o.hint:null);Cam.bad=!!issue;
+  if(issue){pill("Cần chỉnh","bad");msg(SAY[issue][0],true)}
+  else if(!p)pill("Chưa thấy rõ");
+  else if(key){pill("Làm tới thêm","ok");msg(SAY[key][0])}
   else if(o.miss){pill("Chưa thấy rõ");msg("Chưa thấy rõ "+o.miss)}
-  else if(p){pill(track.R.m||track.R.checks.length?"Tư thế tốt":"Đang theo dõi","ok");msg("")}
-  if(strict&&run&&(o.issue||o.gone)){setRun(false,true);Sound.say(o.issue||"lost");said=o.issue||"lost";saidAt=now;okAt=0}
-  else if(auto){if(p&&!o.issue&&!o.gone){okAt=okAt||now;if(now-okAt>900){setRun(true);Sound.say("ok",true)}}else{okAt=0;if(o.issue||o.gone)remind(o.issue||"lost")}}
-  else if(key&&main(s))remind(key)};
+  else{pill(track.R.m||track.R.checks.length?"Tư thế tốt":"Đang theo dõi","ok");msg("")}
+  if(hold==="fix"){if(p&&!issue){okAt=okAt||now;if(now-okAt>900)release(true)}else{okAt=0;if(o.gone||o.away)setHold("place");else if(issue)remind(issue)}}
+  else if(issue&&!free){setHold("fix");Sound.say(issue);said=issue;saidAt=now}
+  else if(key)remind(key)};
 
 /* ---------- nút bấm ---------- */
 const on=(id,f)=>$(id).addEventListener("click",f);
 on("start",()=>begin(plan(cur)));
 on("resume",()=>{const r=save.get("tt-resume",null);if(r&&plan(r.p))begin(plan(r.p),r)});
 on("quit",quit);on("dhome",home);
-on("pause",()=>{Sound.open();if(auto){free=true;msg("")}setRun(!run)});
-on("skip",()=>{Sound.open();if(!run)setRun(true);go(i+1)});
-on("back",()=>{Sound.open();if(!run)setRun(true);go(st().d*1000-left>3000&&!st().x?i:i-1)});
-on("plus",()=>{const s=st();s.t=(s.t||s.d)+15;left=(run?Math.max(0,end-Date.now()):left)+15000;end=Date.now()+left;sec=-1;tick()});
+on("pause",()=>{Sound.open();if(run&&hold){free=true;release()}else setRun(!run)});
+on("skip",()=>{Sound.open();awake();run=true;go(i+1)});
+on("back",()=>{Sound.open();awake();run=true;go(st().d*1000-left>3000?i:i-1)});
+on("plus",()=>{const s=st();s.t=(s.t||s.d)+15;left=(live()?Math.max(0,end-Date.now()):left)+15000;end=Date.now()+left;sec=-1;tick()});
 on("cam",()=>{Sound.open();if($("player").classList.contains("cam"))camClose();else camOpen()});
 on("mini",()=>{text("mini",$("player").classList.toggle("mini")?"Phóng to":"Thu nhỏ");place()});
 new ResizeObserver(()=>$("player").style.setProperty("--ph",$("panel").offsetHeight+"px")).observe($("panel"));
 let before=false;
-function openGuide(){if(guide||!open())return;const k=st().e;before=run||auto;guide=true;setRun(false);text("gname",EX[k].n);
+function openGuide(){if(guide||!open())return;const k=st().e;before=run;guide=true;setRun(false);text("gname",EX[k].n);
   $("ginfo").innerHTML=figure(k)+`<div class="vid">${frame(VID[k],"&autoplay=1&mute=1")}</div>${link(VID[k])}${steps3(EX[k])}`;$("guide").hidden=false;$("guide").scrollTop=0}
 on("how",openGuide);on("pic",openGuide);
 on("gclose",()=>{guide=false;$("guide").hidden=true;$("ginfo").innerHTML="";if(before)setRun(true)});
@@ -197,11 +217,11 @@ on("vquit",closeVideo);on("vdone",()=>{log(V);closeVideo()});
 
 /* ---------- rời app rồi quay lại ---------- */
 document.addEventListener("visibilitychange",()=>{
-  if(document.hidden){if(open()){if(run||auto)setRun(false);keep()}return}
+  if(document.hidden){if(open()){if(run)setRun(false);keep()}return}
   Sound.wake();if(open()||V)awake();else if(day(new Date())!==day(today)){pickToday();drawHome()}});
 addEventListener("pagehide",keep);
 
 Cam.setup($("vid"),$("cv"));camOff();pickToday();drawHome();route();
 if("serviceWorker" in navigator&&window.self===window.top&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
-window.__app={get s(){return{i,left,run,auto,step:st(),n:steps.length}},go,Cam,Sound,steps:()=>steps};
+window.__app={get s(){return{i,left,run,hold,free,step:st(),n:steps.length}},go,Cam,Sound,steps:()=>steps};
 }
