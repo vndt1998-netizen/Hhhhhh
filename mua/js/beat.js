@@ -130,5 +130,46 @@ function fromTaps(taps, dur) {
   const k = Math.floor(o / p), beats = []; for (let t = o - k * p; t <= dur; t += p) beats.push(t);
   return { bpm: 60 / p, beats, one: ((k % 8) + 8) % 8, steady: true, dur };
 }
-root.Beat = { analyze, fromTaps, median, diffs };
+/* ===== Đếm theo động tác =====
+   Khi múa, tay chân đi nhanh giữa hai nhịp và dừng hoặc đổi hướng đúng nhịp. Tìm các điểm dừng đó để đếm. */
+const FPS = 86, GR = [[5, 1], [6, 1], [3, .6], [4, .6], [11, 1], [12, 1], [9, .6], [10, .6], [0, .5], [7, .8], [8, .8]];
+function motionEnv(T, F, dur) {
+  const n = Math.floor(dur * FPS), m = T.length; if (m < 12 || n < FPS * 2) return null; const sz = [];
+  for (let i = 0; i < m; i += 3) { const o = i * 39, q = k => F[o + k]; sz.push(Math.max(Math.hypot((q(3) + q(6) - q(21) - q(24)) / 2, (q(4) + q(7) - q(22) - q(25)) / 2), Math.abs(q(3) - q(6)))); }
+  const S = median(sz) || .2, env = new Float32Array(n), all = new Float32Array(n), G = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map(k => Math.exp(-.5 * (k / 2.6) ** 2)), W = 4;
+  for (const [j, w] of GR) {
+    const x = new Float32Array(n), y = new Float32Array(n), g = new Uint8Array(n); let k = 0;
+    for (let i = 0; i < n; i++) { const t = i / FPS; while (k + 1 < m - 1 && T[k + 1] <= t) k++; const a = T[k], b = T[k + 1], f = Math.max(0, Math.min(1, (t - a) / (b - a || 1))), o = k * 39 + j * 3, z = o + 39; x[i] = F[o] * (1 - f) + F[z] * f; y[i] = F[o + 1] * (1 - f) + F[z + 1] * f; g[i] = b - a < .5 && t >= T[0] && t <= T[m - 1] && Math.min(F[o + 2], F[z + 2]) > .4 ? 1 : 0; }
+    const v = new Float32Array(n), u = new Float32Array(n); for (let i = W; i < n - W; i++) if (g[i - W] && g[i + W]) v[i] = Math.hypot(x[i + W] - x[i - W], y[i + W] - y[i - W]) / (2 * W / FPS) / S;
+    let r = 0; for (let i = 0; i < n; i++) { r += v[i] - (i >= 9 ? v[i - 9] : 0); u[Math.max(0, i - 4)] = r / 9; all[i] += v[i] * w; }
+    let top = 0; for (let i = 1; i < n - 1; i++) { top = Math.max(top, u[i]); if (u[i] <= u[i - 1] && u[i] < u[i + 1] && top - u[i] > .55) { const d = Math.min(3, top - u[i]) * w; let h = i; const lim = u[i] + .16 * (top - u[i]); while (h > 1 && u[h - 1] < lim && i - h < 60) h--; /* lúc vừa tới dáng, không phải giữa lúc giữ dáng */ G.forEach((q, z) => { const e = h + z - 5; if (e >= 0 && e < n) env[e] += d * q; }); top = u[i]; } }
+  }
+  let e = 0; for (const q of env) e += q * q; const k = 1 / (Math.sqrt(e / n) || 1); let hits = 0; for (let i = 0; i < n; i++) env[i] *= k; for (let i = 1; i < n - 1; i++) if (env[i] > .8 && env[i] >= env[i - 1] && env[i] > env[i + 1]) hits++;
+  /* lúc bắt đầu múa: từ đây chuyển động lớn và kéo dài, bỏ qua nhún nhẹ lúc nhạc dạo */
+  const sum = new Float32Array(n), w1 = Math.round(FPS * .9); let q0 = 0; for (let i = n - 1; i >= 0; i--) { q0 += all[i] - (i + w1 < n ? all[i + w1] : 0); sum[i] = q0 / w1; }
+  const mid = Array.from(sum).sort((a, b) => a - b)[Math.floor(n * .6)] || 0; let st = 0; while (st < n - 1 && sum[st] < mid * .5) st++; const cut = mid * .5; while (st < n - 1 && all[st] < cut) st++;
+  return { env, all, hits, start: st / FPS, fps: FPS, n, dur };
+}
+const near = (b, t) => { let k = 0; for (let i = 1; i < b.length; i++) if (Math.abs(b[i] - t) < Math.abs(b[k] - t)) k = i; return k; };
+const lift = (M, ts) => { let a = 0, m = 0; for (const t of ts) a += peak(M.env, t * FPS); for (const q of M.env) m += q; return ts.length ? a / ts.length / (m / M.n || 1) : 0; };
+/* nhịp 1 là lần dừng đầu tiên sau khi bắt đầu múa */
+function firstHit(M, beats) { for (let i = 0; i < beats.length; i++) if (beats[i] > M.start + .1 && peak(M.env, beats[i] * FPS) > .8) return i; return Math.max(0, near(beats, M.start)); }
+function fromMotion(T, F, dur) {
+  const M = motionEnv(T, F, dur); if (!M || M.hits < 5) return null; const P = tempo(M.env, FPS), G = grid(M.env, P, track(M.env, P)); let bs = []; for (let x = G.o; x < M.n; x += G.p) bs.push(x / FPS); let steady = true;
+  if (lift(M, bs) < 2) { /* động tác không đều: mỗi lần dừng rõ là một nhịp */
+    steady = false; const pk = []; for (let i = 1; i < M.n - 1; i++) if (M.env[i] > .7 && M.env[i] >= M.env[i - 1] && M.env[i] > M.env[i + 1]) pk.push(i); pk.sort((a, b) => M.env[b] - M.env[a]); const keep = []; for (const i of pk) if (keep.every(k => Math.abs(k - i) > .42 * FPS)) keep.push(i); keep.sort((a, b) => a - b);
+    const md = median(diffs(keep)); bs = []; keep.forEach((k, i) => { if (i) { const g = k - keep[i - 1], c = Math.max(1, Math.round(g / md)); for (let q = 1; q < c; q++) bs.push((keep[i - 1] + g * q / c) / FPS); } bs.push(k / FPS); }); for (let t = bs[0] - md / FPS; t > 0; t -= md / FPS) bs.unshift(t); for (let t = bs[bs.length - 1] + md / FPS; t < dur; t += md / FPS) bs.push(t);
+  }
+  bs = bs.filter(t => t <= dur); if (bs.length < 4) return null; return { bpm: 60 / median(diffs(bs)), beats: bs, one: firstHit(M, bs) % 8, steady, dur, src: "dongtac" };
+}
+/* Đã có nhịp nhạc: dùng động tác để chọn đúng tốc độ đếm và đúng nhịp 1 */
+function align(b, T, F, dur) {
+  const M = motionEnv(T, F, dur); b.src = "nhac"; if (!M || M.hits < 8) return b; const mids = b.beats.slice(1).map((t, i) => (t + b.beats[i]) / 2), e = lift(M, b.beats), z = lift(M, mids);
+  if (b.bpm < 88 && z > .8 * e && z > 1.5) { b.beats = b.beats.flatMap((t, i) => i < mids.length ? [t, mids[i]] : [t]); b.one *= 2; b.bpm *= 2; }
+  else if (b.bpm > 138) { const q = [0, 1].map(k => b.beats.filter((_, i) => i % 2 === k)), l = q.map(x => lift(M, x)), k = l[0] >= l[1] ? 0 : 1; if (l[k] > 1.7 * l[1 - k]) { b.one = Math.max(0, (b.one - k) >> 1); b.beats = q[k]; b.bpm /= 2; } }
+  const s = firstHit(M, b.beats), d = (((s - b.one) % 8) + 8) % 8; if (d && (d === 4 || M.start > 1.2)) b.one = s; b.one = ((b.one % 8) + 8) % 8; b.khop = lift(M, b.beats); return b;
+}
+/* Không có gì để dựa vào: đếm đều */
+const even = (dur, bpm = 100) => ({ bpm, beats: Array.from({ length: Math.max(8, Math.floor((dur - .2) * bpm / 60)) }, (_, i) => .2 + i * 60 / bpm), one: 0, steady: true, dur, src: "deu" });
+root.Beat = { fromMotion, align, even, motionEnv, analyze, fromTaps, median, diffs };
 })(typeof window === "undefined" ? globalThis : window);

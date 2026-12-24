@@ -32,6 +32,12 @@ button:disabled{opacity:.45;cursor:default}
 #ds button{flex:none;max-width:260px;text-align:left;display:grid;line-height:1.25;padding:9px 16px;background:light-dark(rgba(255,255,255,.55),rgba(255,255,255,.12))}
 #ds b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800}#ds span{font-size:16px;font-weight:400;white-space:nowrap}
 #ds button[aria-current=true]{background:var(--dam);color:#fff}
+#hd{font-size:22px;margin-bottom:8px}
+#doan{display:flex;gap:10px;overflow-x:auto;margin:0 calc(-1*max(16px,3vw)) 16px;padding:4px max(16px,3vw) 6px;scrollbar-width:none;position:relative}#doan::-webkit-scrollbar{display:none}
+.the{flex:none;width:204px;border-radius:18px;background:var(--bg);overflow:hidden;display:grid}.the.on{box-shadow:0 0 0 4px var(--sang)}
+.the button{border-radius:0}.the .xem{background:none;display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:baseline;text-align:left;padding:10px 12px 6px}.the b{font-weight:800;font-size:19px;white-space:nowrap}.the span{font-weight:400;font-size:16px;text-align:right;white-space:nowrap;color:var(--mute)}
+.the i{grid-column:1/-1;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:0!important}.the i svg{max-height:64px!important}
+.the .tapd{background:var(--sang);color:var(--dam);font-weight:800}
 .hai{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(18px,3vw,44px);align-items:stretch}
 #stage{position:relative;border-radius:24px;overflow:hidden;background:light-dark(#ffb9ce,#5c1231);height:clamp(340px,62vh,600px)}
 #stage video,#stage canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -56,12 +62,14 @@ button:disabled{opacity:.45;cursor:default}
 #tapcam{background:var(--sang);color:var(--dam);font-size:21px;font-weight:800;min-height:64px;width:100%}
 .ph{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between}
 .ph button{background:none;text-decoration:underline;text-underline-offset:4px;padding-inline:0}
-@media(max-width:760px){.hai{grid-template-columns:minmax(0,1fr)}#stage{height:40vh;min-height:270px}.ten{align-items:center}.dau h1{font-size:26px}}
+@media(max-width:760px){.hai{grid-template-columns:minmax(0,1fr)}#stage{height:36vh;min-height:240px}.ten{align-items:center}.dau h1{font-size:26px}}
 </style>
 <section class="san"><div class="w">
   <header class="dau"><h1>Tập múa</h1><button id="them">Thêm bài mẫu</button><claude-header></claude-header></header>
   <input type="file" id="file" accept="video/*,audio/*" hidden>
   <div id="ds" role="group" aria-label="Danh sách bài tập"></div>
+  <h2 id="hd">Tập từng đoạn</h2>
+  <div id="doan" role="group" aria-label="Tập từng đoạn"></div>
   <div class="hai">
     <div id="home"><div id="stage" class="nom"><video id="v" playsinline webkit-playsinline preload="auto"></video><canvas id="vc" role="img" aria-label="Hình bài mẫu"></canvas></div></div>
     <div class="ben">
@@ -70,7 +78,7 @@ button:disabled{opacity:.45;cursor:default}
       <div class="nhip" id="row"></div>
       <div class="dk"><button class="chinh" id="play">Phát mẫu</button><div class="seg" id="sp" role="group" aria-label="Tốc độ"><button data-v="0.5">50%</button><button data-v="0.75">75%</button><button data-v="1">100%</button></div><button id="lat" aria-pressed="false">Lật gương</button><button id="xuong" aria-pressed="false">Khung xương</button></div>
       <button id="tapcam">Bật camera và tập</button>
-      <div class="ph"><span id="chonTxt"></span><button id="khongcam">Tập không camera</button><button id="xoa" hidden>Xóa bài này</button></div>
+      <div class="ph"><span id="chonTxt"></span><button id="khongcam">Tập không camera</button><button id="lai" hidden>Đọc lại động tác</button><button id="xoa" hidden>Xóa bài này</button></div>
     </div>
   </div>
 </div></section>
@@ -79,7 +87,7 @@ button:disabled{opacity:.45;cursor:default}
 .khoi{padding-block:34px 6px}.khoi>.w>h2,.kho h2{font-size:28px;margin-bottom:6px}
 .khoi p.g{color:var(--mute);max-width:62ch}
 body.dangtap{overflow:hidden}.dangtap .san,.dangtap .khoi,.dangtap .kho{display:none}
-.cau{content-visibility:auto;contain-intrinsic-size:auto 170px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:center;padding:14px 0;border-top:2px solid var(--line)}
+.cau{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:center;padding:14px 0;border-top:2px solid var(--line)}
 .cau:first-child{border-top:0}
 .cau label,.cau .t{white-space:nowrap}.cau label{display:flex;gap:10px;align-items:center;font-weight:800;font-size:20px;cursor:pointer;min-height:44px}
 .cau input{width:24px;height:24px;accent-color:#d92f68;flex:none}
@@ -95,7 +103,7 @@ body.dangtap{overflow:hidden}.dangtap .san,.dangtap .khoi,.dangtap .kho{display:
 @media(max-width:760px){.cau{grid-template-columns:minmax(0,1fr);gap:8px}.cau .k{display:flex;justify-content:space-between;align-items:center;gap:10px}.hinh{grid-template-columns:repeat(4,minmax(0,1fr))}.hinh svg{max-height:104px}}
 </style>
 <section class="khoi"><div class="w">
-  <h2>Từng đoạn 8 nhịp</h2>
+  <h2>Chi tiết từng nhịp</h2>
   <p class="g">Bấm một hình để xem đúng nhịp đó. Đánh dấu những đoạn muốn tập. <span class="cg">là tay chân bên trái của bạn khi đứng nhìn màn hình như soi gương.</span></p>
   <div id="bang"></div>
 </div></section>
@@ -121,7 +129,8 @@ body.dangtap{overflow:hidden}.dangtap .san,.dangtap .khoi,.dangtap .kho{display:
     <div class="hang"><span>Độ mượt</span><div class="seg" id="nhe"><button data-v="0">Tự chỉnh</button><button data-v="1">Nhẹ máy nhất</button></div></div>
   </div>
   <div><h3>Chỉnh nhịp đếm</h3>
-    <p style="color:var(--mute)">Máy đoán nhịp 1 đúng phần lớn, nhưng có bài sẽ lệch. Phát mẫu rồi sửa tại đây.</p>
+    <div class="hang" id="hTheo"><span>Đếm theo</span><div class="seg" id="theo"><button data-v="nhac">Nhạc</button><button data-v="dongtac">Động tác</button></div></div>
+    <p style="color:var(--mute);margin-top:10px">App tự đếm. Nếu nhịp 1 bị lệch, phát mẫu rồi sửa tại đây.</p>
     <div class="dk"><button id="n1">Chỗ này là nhịp 1</button><button id="nl">Lùi 1 nhịp</button><button id="nt">Tới 1 nhịp</button><button id="nx2">Đếm nhanh gấp đôi</button><button id="nd2">Đếm chậm một nửa</button><button id="ns">Đếm sớm hơn chút</button><button id="nm">Đếm muộn hơn chút</button></div>
     <div class="dk"><button id="go" class="chinh" style="min-height:64px;flex:1;background:var(--dam)">Gõ theo nhạc để đặt nhịp</button></div>
     <p id="goTxt" style="margin-top:8px;color:var(--mute)">Bấm đều tay theo nhạc ít nhất 8 lần, lần đầu là nhịp 1.</p>
@@ -160,6 +169,7 @@ body.dangtap{overflow:hidden}.dangtap .san,.dangtap .khoi,.dangtap .kho{display:
 #cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;will-change:transform}#cam video{object-fit:cover;transform:scaleX(-1)}
 #cam.contain video{object-fit:contain}
 #camT{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:18px;gap:14px;font-size:19px;background:rgba(13,3,8,.62)}
+#camT:not(.nhe){position:fixed;inset:calc(70px + env(safe-area-inset-top)) 8px 8px;z-index:6;background:#1d0812;border-radius:18px;overflow:auto}#camT.nhe{inset:auto 10px 10px;border-radius:16px;padding:12px;gap:10px;background:rgba(13,3,8,.72);font-size:18px}#camT a{display:grid;place-items:center;min-height:46px;padding:10px 18px;border-radius:14px;text-decoration:none;font-weight:800;background:var(--sang);color:var(--dam)}
 #dSo{position:absolute;z-index:3;left:50%;top:10px;transform:translateX(-50%);font-size:clamp(96px,17vmin,190px);line-height:.86;font-weight:800;color:var(--sang);text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none;font-variant-numeric:tabular-nums}
 #dSo.cb{color:#fff}
 #diem{position:absolute;right:12px;top:10px;font-size:30px;font-weight:800;text-shadow:0 1px 4px #000}
@@ -189,10 +199,11 @@ body.dangtap{overflow:hidden}.dangtap .san,.dangtap .khoi,.dangtap .kho{display:
 </div>
 <div id="tb" role="alert" hidden></div>
 
-<script src="js/beat.js?v=3"></script>
-<script src="js/pose.js?v=3"></script>
-<script src="js/demo.js?v=3"></script>
-<script src="js/eye.js?v=3"></script>
-<script src="js/app.js?v=3"></script>
+<script src="js/beat.js?v=4"></script>
+<script src="js/pose.js?v=4"></script>
+<script src="js/demo.js?v=4"></script>
+<script src="js/sound-in.js?v=4"></script>
+<script src="js/eye.js?v=4"></script>
+<script src="js/app.js?v=4"></script>
 </body>
 </html>
