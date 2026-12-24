@@ -24,7 +24,7 @@ function keepLesson() { if (L.id === "demo") return store.set("mua-demo", L.best
 
 /* ===== Âm thanh: giọng đếm và góp ý đặt đúng giờ bằng Web Audio ===== */
 const A = { ac: null, buf: null, idx: null, off: 0, out: null };
-const voiceFile = Promise.all([fetch(url("voice.json")).then(r => r.json()), fetch(url("voice.mp3")).then(r => r.arrayBuffer())]).catch(() => null);
+const voiceFile = Promise.all([fetch(url("voice.json?v=5")).then(r => r.json()), fetch(url("voice.mp3?v=5")).then(r => r.arrayBuffer())]).catch(() => null);
 voiceFile.then(r => { if (r) A.idx = r[0].clips; });
 async function audio() {
   try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
@@ -59,10 +59,10 @@ function prep() {
   L.track = new Track(L.T, L.F, L.flip); const n = Math.max(1, Math.ceil((L.beat.beats.length - L.beat.one - 3) / 8)); L.ph = [];
   for (let k = 0; k < Math.max(0, n); k++) {
     const b = B0(k), po = Array.from({ length: 8 }, (_, j) => L.track.target(beatT(b + j))), half = Array.from({ length: 17 }, (_, j) => { const i = b - 1 + (j >> 1); return L.track.target(j % 2 ? (beatT(i) + beatT(i + 1)) / 2 : beatT(i)); });
-    const mv = Pose.moveOf(half); L.ph.push({ po, mv, idle: po.filter(Boolean).length < 4 || Math.max(...Object.values(mv)) < .3 });
+    const mv = Pose.moveOf(half); L.ph.push({ po, mv, mau: po.filter(Boolean).length >= 4, idle: po.filter(Boolean).length < 4 || Math.max(...Object.values(mv)) < .3 });
   }
   const live = L.ph.map((p, i) => p.idle ? -1 : i).filter(i => i >= 0);
-  L.sel = new Set([...(L.sel || [])].filter(k => k < L.ph.length)); if (!L.sel.size) (live.length ? live : L.ph.map((_, i) => i)).slice(0, 4).forEach(k => L.sel.add(k));
+  L.sel = new Set([...(L.sel || [])].filter(k => k < L.ph.length)); if (!L.sel.size) for (let k = live[0] || 0; k < L.ph.length; k++) L.sel.add(k);
 }
 function openLesson(l, keep) {
   v.pause(); if (L && L.url && !keep) URL.revokeObjectURL(L.url);
@@ -135,17 +135,19 @@ function board() {
   pick(); shown = null; rowK = null;
 }
 /* xem mẫu đúng một đoạn rồi dừng */
-$("doan").addEventListener("click", async e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.t) { L.sel = new Set([+b.dataset.t]); board(); practice(true); return; } const k = +b.dataset.xem; if (!v.paused && stopAt && k === rowK) return v.pause(); seek(beatT(B0(k)) - .05); const p = v.play(); audio(); stopAt = beatT(B0(k) + 8) - .1; try { await p; } catch (x) {} });
-function pick() { const n = L.sel.size; $("chonTxt").textContent = n ? `Đang chọn ${n} đoạn để tập` : "Chưa chọn đoạn nào"; }
+$("doan").addEventListener("click", async e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.t) { practice(true, { kieu: "doan", q: tuDoan(+b.dataset.t) }); return; } const k = +b.dataset.xem; if (!v.paused && stopAt && k === rowK) return v.pause(); seek(beatT(B0(k)) - .05); const p = v.play(); audio(); stopAt = beatT(B0(k) + 8) - .1; try { await p; } catch (x) {} });
+/* tập từng đoạn: bắt đầu từ đoạn được bấm rồi đi tiếp tới hết bài */
+const tuDoan = k => L.ph.map((_, i) => i).filter(i => i >= k);
+function pick() { const n = L.sel.size, a = L.ph.findIndex(p => !p.idle), all = !n || n >= L.ph.length - Math.max(0, a); $("tapcam").textContent = all ? "Bật camera, nhảy cả bài" : `Bật camera, tập ${n} đoạn đã chọn`; $("chonTxt").textContent = all ? `Cả bài có ${L.ph.length} đoạn` : `Đã chọn ${n} trên ${L.ph.length} đoạn`; }
 $("bang").addEventListener("change", e => { const k = +e.target.dataset.k; e.target.checked ? L.sel.add(k) : L.sel.delete(k); pick(); });
-$("bang").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.t) { L.sel = new Set([+b.dataset.t]); board(); practice(true); return; } v.pause(); seek(beatT(+b.dataset.i) + .02); shown = null; audio().then(() => sayCount(K(+b.dataset.i), 0)); if ($("stage").getBoundingClientRect().bottom < 120) $("stage").scrollIntoView({ block: "start", behavior: "smooth" }); });
+$("bang").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.t) { practice(true, { kieu: "doan", q: tuDoan(+b.dataset.t) }); return; } v.pause(); seek(beatT(+b.dataset.i) + .02); shown = null; audio().then(() => sayCount(K(+b.dataset.i), 0)); if ($("stage").getBoundingClientRect().bottom < 120) $("stage").scrollIntoView({ block: "start", behavior: "smooth" }); });
 
 /* ===== Điều khiển trang chính ===== */
 const playTxt = () => { $("play").textContent = v.paused ? "Phát mẫu" : "Dừng"; };
 v.addEventListener("play", playTxt); v.addEventListener("pause", () => { playTxt(); if (!PR.on) stopAt = null; }); v.addEventListener("ended", playTxt);
 $("play").onclick = async () => { stopAt = null; if (!v.paused) return v.pause(); if (v.ended || v.currentTime > (v.duration || 1e9) - .3) seek(0); const p = v.play(); audio(); try { await p; } catch (e) { toast("Trình duyệt chưa phát được bài này. Bấm lại lần nữa giúp mình."); } resetSched(v.currentTime); };
-const segs = { sp: b => setSpeed(+b), tSp: b => setSpeed(+b), kieu: b => { S.kieu = b; }, lap: b => { S.lap = +b; }, dem: b => { S.dem = b; }, gop: b => { S.gop = +b; }, nhe: b => { S.nhe = +b; }, theo: b => doiNhip(b) };
-function syncSegs() { press("kieu", S.kieu); press("lap", S.lap); press("dem", S.dem); press("gop", S.gop); press("nhe", S.nhe); $("hLap").hidden = S.kieu !== "doan"; $("xuong").setAttribute("aria-pressed", S.xuong); }
+const segs = { sp: b => setSpeed(+b), tSp: b => setSpeed(+b), lap: b => { S.lap = +b; }, dem: b => { S.dem = b; }, gop: b => { S.gop = +b; }, nhe: b => { S.nhe = +b; }, theo: b => doiNhip(b) };
+function syncSegs() { press("lap", S.lap); press("dem", S.dem); press("gop", S.gop); press("nhe", S.nhe); $("xuong").setAttribute("aria-pressed", S.xuong); }
 for (const id in segs) $(id).addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; segs[id](b.dataset.v); save(); syncSegs(); });
 $("lat").onclick = () => { L.flip = !L.flip; keepLesson(); openLesson(L, true); };
 $("xuong").onclick = () => { S.xuong = !S.xuong; save(); syncSegs(); };
@@ -219,7 +221,7 @@ $("lai").onclick = () => { if (L.blob) addFile(L.blob, L); };
 /* ===== Danh sách bài ===== */
 let lessons = [];
 const demoBlob = fetch(url("demo.mp3")).then(r => r.blob()).catch(() => null);
-const demoL = () => { const d = Demo.demo(); return { id: "demo", name: "Bài thử làm quen", kind: "demo", T: d.T, F: d.F, asp: 1, beat: Object.assign(d.beat, { src: "nhac" }), dur: d.beat.dur, best: store.get("mua-demo", {}), flip: false, sel: new Set([1, 2]) }; };
+const demoL = () => { const d = Demo.demo(); return { id: "demo", name: "Bài thử làm quen", kind: "demo", T: d.T, F: d.F, asp: 1, beat: Object.assign(d.beat, { src: "nhac" }), dur: d.beat.dur, best: store.get("mua-demo", {}), flip: false }; };
 const loadList = () => DB.all().then(a => { lessons = (a || []).sort((x, y) => y.at - x.at).map(l => Object.assign(l, SUA[l.id])); drawList(); });
 function drawList() {
   const it = (id, n, b) => `<button data-o="${id}" aria-current="${!!L && L.id === id}"><b>${esc(n)}</b><span>${b ? Math.round(b.bpm) + " nhịp mỗi phút" : "video"}</span></button>`;
@@ -279,15 +281,15 @@ let lock = null;
 const gy = (t, c = "") => { $("gy").textContent = t; $("gy").className = c; };
 function layout() { const g = $("giua"); g.className = "giua " + (!PR.cam ? "mot" : S.bo === "to" ? "to" : ""); $("cam").hidden = !PR.cam; $("tBo").hidden = !PR.cam; $("tBo").textContent = S.bo === "to" ? "Chia đôi" : "Camera lớn"; }
 $("tBo").onclick = () => { S.bo = S.bo === "to" ? "chia" : "to"; save(); layout(); };
-async function practice(cam) {
-  if (!L.sel.size) { const k = L.ph.findIndex(p => !p.idle); L.sel.add(Math.max(0, k)); pick(); } stopAt = null; v.pause();
+async function practice(cam, o = {}) {
+  if (!L.sel.size) { L.sel = null; prep(); board(); } stopAt = null; v.pause();
   try { const p = v.play(); if (p) p.then(() => { if (PR.st !== "run" && PR.st !== "pre") v.pause(); }).catch(() => {}); } catch (e) {}
-  audio(); Object.assign(PR, { on: true, st: "mo", cam, q: [...L.sel].sort((a, b) => a - b), qi: 0, rep: 1, log: {}, b0: 1e9, b1: 1e9, duck: 0, U: [], next: null, paused: false, id: (PR.id || 0) + 1 }); const id = PR.id;
+  audio(); Object.assign(PR, { on: true, st: "mo", cam, o, kieu: o.kieu || "lien", q: o.q || [...L.sel].sort((a, b) => a - b), qi: 0, rep: 1, log: {}, b0: 1e9, b1: 1e9, duck: 0, U: [], next: null, paused: false, id: (PR.id || 0) + 1 }); const id = PR.id;
   $("tap").hidden = false; $("kq").hidden = true; PR.y = scrollY; Q = S.nhe ? 2 : 0; tickAt = slowN = 0; document.body.classList.add("dangtap"); $("cho").append($("stage")); dirty = true; layout(); $("dSo").textContent = ""; seek(beatT(B0(PR.q[0]))); $("tP").textContent = `Đoạn ${PR.q[0] + 1}`; $("diem").textContent = ""; $("tG").textContent = "Tạm dừng"; clearRow(); gy("");
   try { navigator.wakeLock.request("screen").then(l => { if (PR.on) lock = l; else l.release(); }).catch(() => {}); } catch (e) {}
   if (!cam) { PR.st = "san"; return runSeg(); }
   camT("Đang mở camera. Bấm Cho phép khi được hỏi."); PR.mu = false;
-  try { await camOn(); } catch (e) { if (id !== PR.id || !PR.on) return; camOff(); const link = KHUNG || TRONGAPP; camT(camErr(e), [...(link ? [["Mở bằng trình duyệt", SAFARI]] : []), ["Thử lại", () => { stopPractice(); practice(true); }], ["Tập không camera", () => { PR.cam = false; layout(); camT(""); PR.st = "san"; runSeg(); }]]); return; }
+  try { await camOn(); } catch (e) { if (id !== PR.id || !PR.on) return; camOff(); const link = KHUNG || TRONGAPP; camT(camErr(e), [...(link ? [["Mở bằng trình duyệt", SAFARI]] : []), ["Thử lại", () => { stopPractice(); practice(true, o); }], ["Tập không camera", () => { PR.cam = false; layout(); camT(""); PR.st = "san"; runSeg(); }]]); return; }
   if (id !== PR.id || !PR.on) return camOff(); CAM.on = true; CAM.since = 0; CAM.sc = 0; CAM.parts = {}; PR.st = "cho"; PR.t0 = performance.now(); PR.told = false; camLoop();
   /* camera hiện ngay, phần nhận dáng tải sau; tải không được thì vẫn soi gương và đếm nhịp */
   const go1 = [["Bắt đầu luôn", () => { PR.st = "san"; camT(""); runSeg(); }]], xa = () => { if (PR.st === "cho") camT("Lùi ra xa 2 tới 3 mét cho thấy cả đầu và bàn chân, app sẽ tự đếm", go1, true); };
@@ -297,9 +299,9 @@ function camT(t, bs = [], nhe = false) { const e = $("camT"); e.hidden = !t; e.c
 function clearRow() { [...$("tRow").children].forEach(e => e.className = ""); }
 const later = (ms, f) => { PR.next = { at: performance.now() + ms, f }; };
 async function runSeg() {
-  const id = PR.id, k = PR.q[PR.qi]; let e = k + 1; if (S.kieu === "lien") while (PR.q.includes(e)) e++;
+  const id = PR.id, k = PR.q[PR.qi]; let e = k + 1; if (PR.kieu === "lien") while (PR.q.includes(e)) e++;
   PR.k = k; PR.ke = e; PR.b0 = B0(k); PR.b1 = Math.min(B0(e), L.beat.beats.length + 2); PR.ev = PR.b0; PR.U = []; PR.cur = []; PR.duck = 0; PR.st = "nap"; shown = null; clearRow(); $("diem").textContent = "";
-  $("tP").textContent = S.kieu === "lien" ? `Đoạn ${k + 1} tới ${e}` : `Đoạn ${k + 1}, lần ${PR.rep}`; gy("Chuẩn bị");
+  $("tP").textContent = PR.kieu === "lien" ? `Đoạn ${k + 1} trên ${L.ph.length}` : `Đoạn ${k + 1} trên ${L.ph.length}, lần ${PR.rep}`; gy("Chuẩn bị");
   const pre = PR.b0 >= 4, r = S.sp; v.pause(); seek(pre ? beatT(PR.b0 - 4) - .06 : Math.max(0, beatT(PR.b0) - .02)); try { if (v.seeking) await ev(v, "seeked", 2500); } catch (x) {}
   if (id !== PR.id || !PR.on) return; await audio(); if (id !== PR.id || !PR.on || PR.st !== "nap") return;
   if (pre) return go(); const p = period() / r, t = A.ac ? A.ac.currentTime + .1 : 0; PR.st = "dem"; [5, 6, 7, 8].forEach((n, i) => { sayCount(n, t + i * p); }); let i = 0; const step = () => { if (i < 4) { $("dSo").textContent = 5 + i; $("dSo").classList.add("cb"); i++; later(p * 1000, step); } else go(); }; later(100, step);
@@ -326,6 +328,7 @@ function closePhrase(k) {
 }
 const late = R => R.lag !== null && R.lag >= .3, early = R => R.lag !== null && R.lag <= -.22;
 function advise(R) {
+  if (!L.ph[R.k].mau) return ["", "Đoạn này máy không thấy rõ người mẫu, bạn nhảy theo video nhé", []];
   if (R.s === null) return ["", "Chưa thấy rõ bạn trong khung hình, lùi xa thêm một chút", ["back"]];
   if (late(R)) return ["sua", `${pct(R.s)}. ${txt("late")}`, ["late"]]; if (early(R)) return ["sua", `${pct(R.s)}. ${txt("early")}`, ["early"]];
   const f = R.fx[0]; if (f && R.s < .86 && f.v > .35) return ["sua", `${pct(R.s)}. ${txt(f.k)} ở nhịp ${f.at.sort((a, b) => a - b).slice(0, 4).join(", ")}`, [f.k]];
@@ -334,26 +337,31 @@ function advise(R) {
 function pass() { /* chạy đều 25ms: đặt tiếng đếm, chấm từng nhịp, chuyển đoạn */
   pump(); if (!PR.on && stopAt !== null && !v.paused && now() >= stopAt) { v.pause(); stopAt = null; } if (!PR.on || PR.paused) return; if (PR.next && performance.now() >= PR.next.at) { const f = PR.next.f; PR.next = null; f(); return; }
   if (PR.st === "cho") { const t = performance.now(); if (CAM.since && t - CAM.since > 1100) { PR.st = "san"; camT(""); runSeg(); } else if (!PR.told && (Eye.ready || Eye.test) && t - PR.t0 > 5000) { PR.told = true; speak(["back"]); } return; }
+  if (PR.st === "ket") { if (v.ended || now() >= v.duration - .12) endSeg(); return; }
   if (PR.st !== "pre" && PR.st !== "run") return; const t = now(), r = v.playbackRate; if (PR.st === "pre" && t >= beatT(PR.b0) - .05) { PR.st = "run"; gy(PR.cam ? "Nhảy theo hình mẫu" : "Nhảy theo hình mẫu và nhịp đếm"); }
-  while (PR.ev < PR.b1 && t >= beatT(PR.ev) + .46 * r) { evalCount(PR.ev); PR.ev++; const k = PH(PR.ev - 1); if (S.kieu === "lien" && K(PR.ev - 1) === 8 && PR.ev < PR.b1) { const R = closePhrase(k); $("tP").textContent = `Đoạn ${k + 2}`; if (PR.cam && !PR.mu) { const [c, m, s] = advise(R); gy(m, c); if (S.gop && c !== "ok") { PR.duck = PR.ev + 3; speak(s); } } } }
+  while (PR.ev < PR.b1 && t >= beatT(PR.ev) + .46 * r) { evalCount(PR.ev); PR.ev++; const k = PH(PR.ev - 1); if (PR.kieu === "lien" && K(PR.ev - 1) === 8 && PR.ev < PR.b1) { const R = closePhrase(k); $("tP").textContent = `Đoạn ${k + 2} trên ${L.ph.length}`; if (PR.cam && !PR.mu) { const [c, m, s] = advise(R); gy(m, c); if (S.gop && c !== "ok") { PR.duck = PR.ev + 3; speak(s); } } } }
   if (PR.ev >= PR.b1 || v.ended) { while (PR.ev < PR.b1) { evalCount(PR.ev); PR.ev++; } endSeg(); }
 }
+const hetBai = () => PR.q[PR.q.length - 1] >= L.ph.length - 1; /* chỉ báo xong bài khi đã tới đoạn cuối của bài */
 function endSeg() {
-  v.pause(); PR.st = "nghi"; $("dSo").textContent = ""; const R = closePhrase(PH(PR.b1 - 1)); const lien = S.kieu === "lien", good = PR.cam && R.s !== null && R.s >= .8 && !late(R) && !early(R), again = !lien && !good && PR.rep < S.lap;
+  /* đoạn cuối của bài: để nhạc chạy cho hết rồi mới dừng */
+  if (PR.st !== "ket" && PR.kieu === "lien" && PR.ke >= L.ph.length && !v.ended && v.duration - now() < 15 && v.duration - now() > .15) { PR.st = "ket"; $("dSo").textContent = ""; return; }
+  v.pause(); PR.st = "nghi"; $("dSo").textContent = ""; const R = closePhrase(PH(PR.b1 - 1)); const lien = PR.kieu === "lien", good = PR.cam && R.s !== null && R.s >= .8 && !late(R) && !early(R), again = !lien && !good && PR.rep < S.lap && L.ph[R.k].mau && !L.ph[R.k].idle;
   const nq = lien ? PR.q.findIndex(k => k >= PR.ke) : PR.qi + 1, end = !again && (nq < 0 || nq >= PR.q.length); let [c, m, s] = PR.cam && !PR.mu ? advise(R) : ["", again ? `Xong lần ${PR.rep} trên ${S.lap}` : "Xong đoạn này", []];
-  gy(m, c); const d = speak([...s, again ? "again" : end ? "done" : good ? "next" : null]); later(Math.max(PR.cam && !PR.mu ? 2100 : 900, d * 1000 + 350), () => { if (again) PR.rep++; else if (end) return result(); else { PR.qi = nq; PR.rep = 1; } runSeg(); });
+  gy(m, c); const d = speak([...s, again ? "again" : end ? (hetBai() ? "done" : "part") : good ? "next" : null]); later(Math.max(PR.cam && !PR.mu ? 2100 : 900, d * 1000 + 350), () => { if (again) PR.rep++; else if (end) return result(); else { PR.qi = nq; PR.rep = 1; } runSeg(); });
 }
-function jump(d) { if (!$("kq").hidden || PR.st === "mo" || PR.st === "cho") return; const n = PR.qi + d; if (n >= PR.q.length) return result(); PR.qi = Math.max(0, n); PR.rep = 1; unpause(); PR.next = null; runSeg(); }
+function jump(d) { if (!$("kq").hidden || PR.st === "mo" || PR.st === "cho") return; let i = PR.qi; if (PR.kieu === "lien" && PR.st === "run") i = Math.max(i, PR.q.indexOf(PH(beatAt(now())))); const n = i + d; if (n >= PR.q.length) return result(); PR.qi = Math.max(0, n); PR.rep = 1; unpause(); PR.next = null; runSeg(); }
 function unpause() { PR.paused = false; $("tG").textContent = "Tạm dừng"; }
-function pause(on) { if (!PR.on || PR.paused === on || !["pre", "run", "nghi", "dem"].includes(PR.st)) return; if (on) { PR.paused = true; PR.left = PR.next ? PR.next.at - performance.now() : 0; v.pause(); $("tG").textContent = "Tập tiếp"; } else { unpause(); if (PR.next) PR.next.at = performance.now() + PR.left; if (PR.st === "pre" || PR.st === "run") { audio(); v.play().catch(() => {}); } } }
+function pause(on) { if (!PR.on || PR.paused === on || !["pre", "run", "nghi", "dem", "ket"].includes(PR.st)) return; if (on) { PR.paused = true; PR.left = PR.next ? PR.next.at - performance.now() : 0; v.pause(); $("tG").textContent = "Tập tiếp"; } else { unpause(); if (PR.next) PR.next.at = performance.now() + PR.left; if (PR.st === "pre" || PR.st === "run" || PR.st === "ket") { audio(); v.play().catch(() => {}); } } }
 $("tG").onclick = () => { if (PR.st === "cham") { $("tG").textContent = "Tạm dừng"; audio(); go(); } else pause(!PR.paused); }; $("tL").onclick = () => jump(-1); $("tN").onclick = () => jump(1); $("tX").onclick = stopPractice;
 function stopPractice() { PR.on = false; PR.st = ""; PR.next = null; PR.b0 = PR.b1 = null; PR.duck = 0; v.pause(); try { v.volume = 1; } catch (e) {} camOff(); try { lock && lock.release(); } catch (e) {} lock = null; $("home").append($("stage")); $("tap").hidden = true; document.body.classList.remove("dangtap"); dirty = true; board(); scrollTo(0, PR.y || 0); }
 function result() {
   v.pause(); camOff(); PR.st = "kq"; const ks = Object.keys(PR.log).map(Number).sort((a, b) => a - b), last = ks.map(k => PR.log[k].filter(r => r.s !== null).pop()).filter(Boolean), all = last.length ? last.reduce((s, r) => s + r.s, 0) / last.length : null, q = $("kq");
   const m = {}; for (const r of last) for (const f of r.fx) { const z = m[f.k] = m[f.k] || { k: f.k, v: 0, d: [] }; z.v += f.v; z.d.push(`đoạn ${r.k + 1} nhịp ${f.at.sort((a, b) => a - b).join(", ")}`); } const top = Object.values(m).sort((a, b) => b.v - a.v).filter(f => f.v > .5).slice(0, 4), tm = [[late, "Vào chậm hơn nhạc"], [early, "Vào sớm hơn nhạc"]].map(([f, n]) => [n, last.filter(f).map(r => r.k + 1)]).filter(z => z[1].length), weak = last.length ? last.reduce((a, b) => b.s < a.s ? b : a) : null;
-  q.innerHTML = `<div class="w"><h2>${all === null ? "Xong buổi tập" : all > .85 ? "Rất khớp với bài mẫu, " + pct(all) : all > .7 ? "Khá khớp với bài mẫu, " + pct(all) : "Khớp " + pct(all) + " với bài mẫu"}</h2>${last.length ? `<div class="cot">${last.map(r => `<div class="${r.s < .7 ? "y" : ""}">Đoạn ${r.k + 1}<b><i style="width:${pct(r.s)}"></i></b><span>${pct(r.s)}</span></div>`).join("")}</div>` : `<p>${PR.cam ? "Camera chưa thấy rõ bạn nên chưa chấm được. Lần sau lùi xa để thấy cả đầu và bàn chân." : "Bật camera ở lần tập sau để app chấm và góp ý động tác."}</p>`}${top.length + tm.length ? `<h3 style="font-size:24px">Cần chỉnh</h3><ol>${tm.map(z => `<li>${z[0]}: đoạn ${z[1].join(", ")}</li>`).join("")}${top.map(f => `<li>${esc(txt(f.k))}: ${f.d.join("; ")}</li>`).join("")}</ol>` : ""}<div class="dk" id="kqB"></div></div>`;
+  q.innerHTML = `<div class="w"><h2>${ks.length && ks[ks.length - 1] < L.ph.length - 1 ? `Xong tới đoạn ${ks[ks.length - 1] + 1} trên ${L.ph.length}` + (all === null ? "" : ", khớp " + pct(all)) : all === null ? "Xong cả bài" : all > .85 ? "Rất khớp với bài mẫu, " + pct(all) : all > .7 ? "Khá khớp với bài mẫu, " + pct(all) : "Khớp " + pct(all) + " với bài mẫu"}</h2>${last.length ? `<div class="cot">${last.map(r => `<div class="${r.s < .7 ? "y" : ""}">Đoạn ${r.k + 1}<b><i style="width:${pct(r.s)}"></i></b><span>${pct(r.s)}</span></div>`).join("")}</div>` : `<p>${PR.cam ? "Camera chưa thấy rõ bạn nên chưa chấm được. Lần sau lùi xa để thấy cả đầu và bàn chân." : "Bật camera ở lần tập sau để app chấm và góp ý động tác."}</p>`}${top.length + tm.length ? `<h3 style="font-size:24px">Cần chỉnh</h3><ol>${tm.map(z => `<li>${z[0]}: đoạn ${z[1].join(", ")}</li>`).join("")}${top.map(f => `<li>${esc(txt(f.k))}: ${f.d.join("; ")}</li>`).join("")}</ol>` : ""}<div class="dk" id="kqB"></div></div>`;
   const add = (t, c, f) => { const b = document.createElement("button"); b.textContent = t; b.className = c; b.onclick = f; $("kqB").append(b); };
-  if (weak && weak.s < .85) { const sp = S.sp > .75 ? .75 : .5; add(`Tập lại đoạn ${weak.k + 1}, tốc độ ${pct(sp)}`, "vang", () => { const c = PR.cam; stopPractice(); L.sel = new Set([weak.k]); setSpeed(sp); board(); practice(c); }); } add("Tập lại từ đầu", weak && weak.s < .85 ? "" : "vang", () => { const c = PR.cam; stopPractice(); practice(c); }); add("Về bài mẫu", "", stopPractice); q.hidden = false; q.scrollTop = 0;
+  const cuoi = ks.length ? ks[ks.length - 1] : -1, tiep = cuoi + 1 < L.ph.length && ks.length, o = PR.o, kd = PR.kieu; if (tiep) add(`Tập tiếp đoạn ${cuoi + 2}`, "vang", () => { const c = PR.cam; stopPractice(); practice(c, { kieu: kd, q: tuDoan(cuoi + 1) }); });
+  if (weak && weak.s < .85) { const sp = S.sp > .75 ? .75 : .5; add(`Tập lại đoạn ${weak.k + 1}, tốc độ ${pct(sp)}`, tiep ? "" : "vang", () => { const c = PR.cam; stopPractice(); setSpeed(sp); practice(c, { kieu: "doan", q: [weak.k] }); }); } add("Tập lại từ đầu", tiep || weak && weak.s < .85 ? "" : "vang", () => { const c = PR.cam; stopPractice(); practice(c, o); }); add("Về bài mẫu", "", stopPractice); q.hidden = false; q.scrollTop = 0;
 }
 addEventListener("visibilitychange", () => { if (document.hidden) { if (PR.on) pause(true); else v.pause(); } });
 addEventListener("keydown", e => { if (!PR.on) return; if (e.key === "Escape") stopPractice(); else if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); pause(!PR.paused); } });
