@@ -24,7 +24,7 @@ function keepLesson() { if (L.id === "demo") return store.set("mua-demo", L.best
 
 /* ===== Âm thanh: giọng đếm và góp ý đặt đúng giờ bằng Web Audio ===== */
 const A = { ac: null, buf: null, idx: null, off: 0, out: null };
-const voiceFile = Promise.all([fetch(url("voice.json?v=7")).then(r => r.json()), fetch(url("voice.mp3?v=7")).then(r => r.arrayBuffer())]).catch(() => null);
+const voiceFile = Promise.all([fetch(url("voice.json?v=8")).then(r => r.json()), fetch(url("voice.mp3?v=8")).then(r => r.arrayBuffer())]).catch(() => null);
 voiceFile.then(r => { if (r) A.idx = r[0].clips; });
 async function audio() {
   try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
@@ -126,7 +126,7 @@ let lastT = -1, lastD = 0, lastP = null, ticks = 0, tickAt = 0, slowN = 0;
 function frame(ts) {
   requestAnimationFrame(frame); if (document.hidden) { tickAt = 0; return; } const t = now(); count(t);
   if (PR.on) gauge(ts); if (ts - lastD < (PR.on ? 31 : 15)) return; const moved = t !== lastT || dirty, cam = PR.on && CAM.on;
-  if (moved) drawStage(t); if (cam && (moved || CAM.p !== lastP)) drawCam(t); if (moved || cam) lastD = ts; lastT = t; lastP = CAM.p; dirty = false;
+  if (moved) drawStage(t); if (cam && (moved || CAM.p !== lastP || PR.kiem)) drawCam(t); if (moved || cam) lastD = ts; lastT = t; lastP = CAM.p; dirty = false;
 }
 /* đo độ mượt thật trên máy đang dùng, chậm thì tự bớt việc */
 function gauge(ts) { if (!tickAt) { tickAt = ts; ticks = 0; return; } ticks++; if (ts - tickAt < 1000) return; const f = ticks * 1000 / (ts - tickAt); tickAt = ts; ticks = 0; PR.fps = f; slowN = f < 25 ? slowN + 1 : 0; if (slowN >= 3 && Q < 2 && (PR.st === "run" || PR.st === "pre")) { Q++; slowN = 0; dirty = true; } }
@@ -274,6 +274,18 @@ function camErr(e) {
   if (n === "NotAllowedError") return ios ? (/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent) ? "Trình duyệt này đang chặn camera. Mở link bằng Safari." : "Safari đang chặn camera. Bấm biểu tượng bên trái địa chỉ web, chọn Camera, Cho phép, rồi tải lại trang.") : "Camera đang bị chặn. Bấm biểu tượng cạnh địa chỉ web, cho phép Camera, rồi tải lại trang.";
   return "Chưa mở được camera (" + (n || e && e.message || "lỗi lạ") + ").";
 }
+/* camera ra hình đen hoặc đứng hình thì tự mở lại, tối đa hai lần */
+const soi = document.createElement("canvas"); soi.width = soi.height = 8;
+async function canhCam() {
+  const id = CAM.id, x = soi.getContext("2d", { willReadFrequently: true }); let den = 0, cu = -1, mo = 0;
+  while (CAM.on && id === CAM.id) {
+    await wait(900); if (!CAM.on || id !== CAM.id) return; if (document.hidden) { den = 0; continue; }
+    let sang = 0; if (cv.videoWidth) try { x.drawImage(cv, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; for (let i = 0; i < 256; i += 4) sang = Math.max(sang, d[i], d[i + 1], d[i + 2]); } catch (e) { sang = 255; }
+    const hong = !cv.videoWidth || cv.currentTime === cu || sang < 10; cu = cv.currentTime; den = hong ? den + 1 : 0; CAM.den = den; if (den < 3) continue; den = 0;
+    if (mo >= 2) { toast("Camera đang ra hình đen. Kiểm tra ống kính có bị che không, tắt app khác đang dùng camera, rồi tải lại trang.", 9000); return; }
+    mo++; CAM.stream && CAM.stream.getTracks().forEach(t => t.stop()); cv.srcObject = null; await wait(500); if (!CAM.on || id !== CAM.id) return; try { await camOn(); } catch (e) {} dirty = true;
+  }
+}
 async function camLoop() {
   const id = CAM.id = (CAM.id || 0) + 1;
   while (CAM.on && id === CAM.id) {
@@ -290,14 +302,16 @@ function onUser(q, at) {
 }
 const ghost = document.createElement("canvas");
 function drawCam(t) {
-  const [x, w, h] = fit(cc); const vw = cv.videoWidth, vh = cv.videoHeight; if (!vw || !w) return;
+  const [x, w, h] = fit(cc); const vw = cv.videoWidth; if (!w) return;
+  const que = PR.kiem && ["nap", "dem", "pre", "run", "ket"].includes(PR.st);
+  if (que) { x.fillStyle = COL.nen; x.fillRect(0, 0, w, h); x.fillStyle = COL.san; x.fillRect(0, h * .86, w, h * .14); }
+  if (!vw) return;
   const a = w / h, c = CAM.asp, crop = a > c ? c / a : a / c, cover = crop > .6; $("cam").classList.toggle("contain", !cover); const k = cover ? Math.max(w / c, h) : Math.min(w / c, h), m = q => [w / 2 + (q[0] + c / 2) * k, h / 2 + (q[1] - .5) * k]; m.k = k;
-  if (PR.kiem) { x.fillStyle = COL.nen; x.fillRect(0, 0, w, h); x.fillStyle = COL.san; x.fillRect(0, h * .86, w, h * .14); }
   const p = CAM.p; if (!p) return; const cho = PR.st === "cho", tg = cho ? PR.goc : (PR.st === "run" || PR.st === "pre") && L.track.target(t + .08 * v.playbackRate);
   if (tg && (cho || (PR.kiem ? PR.goiY : Q < 2))) { const su = Pose.size(p), st = Pose.size(tg), f = CAM.sc = CAM.sc ? CAM.sc * .92 + su / st * .08 : su / st, hu = Pose.mid(p, 7, 8), ht = Pose.mid(tg, 7, 8), fy = Math.max(Y(p, 11), Y(p, 12)), g = new Float32Array(tg), lo = Math.max(Y(tg, 11), Y(tg, 12)), full = CAM.full;
     for (let i = 0; i < 13; i++) { g[i * 3] = hu[0] + (tg[i * 3] - ht[0]) * f; g[i * 3 + 1] = full ? fy + (tg[i * 3 + 1] - lo) * f : hu[1] + (tg[i * 3 + 1] - ht[1]) * f; }
     const d = .5, gw = Math.ceil(w * d), gh = Math.ceil(h * d); if (ghost.width !== gw || ghost.height !== gh) { ghost.width = gw; ghost.height = gh; } const y = ghost.getContext("2d"); y.setTransform(1, 0, 0, 1, 0, 0); y.clearRect(0, 0, gw, gh); y.setTransform(d, 0, 0, d, 0, 0); Pose.paint(y, g, m, "#ffd9e5"); x.globalAlpha = .34; x.drawImage(ghost, 0, 0, w, h); x.globalAlpha = 1; }
-  if (PR.kiem) { const c = z => PR.st === "run" && CAM.parts[z] !== undefined && CAM.parts[z] < .5 ? "#ff5a1f" : COL.ink; return Pose.paint(x, p, m, { body: COL.ink, armL: c("armL"), armR: c("armR"), legL: c("legL"), legR: c("legR") }); }
+  if (que) { const c = z => PR.st === "run" && CAM.parts[z] !== undefined && CAM.parts[z] < .5 ? "#ff5a1f" : COL.ink; return Pose.paint(x, p, m, { body: COL.ink, armL: c("armL"), armR: c("armR"), legL: c("legL"), legR: c("legR") }); }
   bones(x, p, m, Math.max(5, h / 90), z => { const s = CAM.parts[z]; return s === undefined || !tg ? "#fff" : s > .72 ? "#4fe3c1" : s > .5 ? "#ffd23f" : "#ff9a3c"; });
 }
 
@@ -316,11 +330,11 @@ async function practice(cam, o = {}) {
   if (!cam) { PR.st = "san"; return runSeg(); }
   camT("Đang mở camera. Bấm Cho phép khi được hỏi."); PR.mu = false;
   try { await camOn(); } catch (e) { if (id !== PR.id || !PR.on) return; camOff(); const link = KHUNG || TRONGAPP; camT(camErr(e), [...(link ? [["Mở bằng trình duyệt", SAFARI]] : []), ["Thử lại", () => { stopPractice(); practice(true, o); }], ["Tập không camera", () => { PR.cam = false; layout(); camT(""); PR.st = "san"; runSeg(); }]]); return; }
-  if (id !== PR.id || !PR.on) return camOff(); CAM.on = true; CAM.sc = 0; CAM.parts = {}; PR.st = "tai"; camLoop();
+  if (id !== PR.id || !PR.on) return camOff(); CAM.on = true; CAM.sc = 0; CAM.parts = {}; PR.st = "tai"; dirty = true; camLoop(); canhCam();
   /* camera hiện ngay, phần nhận dáng tải sau; tải không được thì vẫn soi gương và đếm nhịp */
   if (Eye.ready || Eye.test) return runSeg();
-  camT("Camera đã bật. Đang tải phần nhận dáng", [["Bắt đầu luôn", () => { camT(""); runSeg(); }]], true);
-  Eye.load(p => { const q = $("camT").firstChild; if (PR.st === "tai" && q && !Eye.ready) q.textContent = `Camera đã bật. Đang tải phần nhận dáng, ${Math.min(99, Math.round(p * 100))}%`; }).then(() => { if (id === PR.id && PR.st === "tai") runSeg(); }).catch(() => { if (id !== PR.id) return; PR.mu = true; toast("Máy này chưa chạy được phần nhận dáng. App vẫn đếm nhịp và cho bạn soi camera.", 7000); if (PR.st === "tai") { camT(""); runSeg(); } });
+  camT("Camera đã bật. Đang tải phần nhận dáng", PR.kiem ? [] : [["Bắt đầu luôn", () => { camT(""); runSeg(); }]], true);
+  Eye.load(p => { const q = $("camT").firstChild; if (PR.st === "tai" && q && !Eye.ready) q.textContent = `Camera đã bật. Đang tải phần nhận dáng, ${Math.min(99, Math.round(p * 100))}%`; }).then(() => { if (id === PR.id && PR.st === "tai") runSeg(); }).catch(() => { if (id !== PR.id) return; if (PR.kiem) return camT("Chưa tải được phần nhận dáng nên chưa chấm thuộc bài được. Kiểm tra mạng rồi thử lại.", [["Thử lại", () => { stopPractice(); practice(true, o); }], ["Về bài mẫu", stopPractice]]); PR.mu = true; toast("Máy này chưa chạy được phần nhận dáng. App vẫn đếm nhịp và cho bạn soi camera.", 7000); if (PR.st === "tai") { camT(""); runSeg(); } });
 }
 function camT(t, bs = [], nhe = false) { const e = $("camT"); e.hidden = !t && !bs.length; e.classList.toggle("nhe", nhe); e.classList.toggle("tran", !t); e.textContent = ""; if (t) { const p = document.createElement("p"); p.textContent = t; e.append(p); } for (const [n, f] of bs) { const a = typeof f === "string", b = document.createElement(a ? "a" : "button"); b.textContent = n; b.className = bs[0][0] === n ? "vang" : ""; if (a) { b.href = f; b.target = "_blank"; b.rel = "noopener"; } else b.onclick = f; e.append(b); } }
 function clearRow() { [...$("tRow").children].forEach(e => e.className = ""); }
@@ -335,7 +349,7 @@ async function runSeg() {
   seek(g); PR.st = "cho"; PR.t0 = performance.now(); PR.giu = 0; PR.loiK = "tuthe"; PR.nhac = PR.t0 + 1600; CAM.hist = []; choVao("Vào tư thế như hình mẫu", "sua");
   const kh = PR.ngat[k] >= 2 && S.sp > .5, sp = S.sp > .75 ? .75 : .5; camT("", [["Bắt đầu luôn", () => { PR.boqua = true; vao(); }], ...(kh ? [[`Đoạn này khó, chậm lại còn ${pct(sp)}`, () => { setSpeed(sp); runSeg(); }]] : [])], true);
 }
-function choVao(t, c) { if (PR.loi !== t || $("gy").textContent !== t) { PR.loi = t; gy(t, c); } $("cam").className = "cho" + (c === "ok" ? " du" : "") + ($("cam").classList.contains("contain") ? " contain" : ""); }
+function choVao(t, c) { if (PR.loi !== t || $("gy").textContent !== t) { PR.loi = t; gy(t, c); } $("cam").className = "doi" + (c === "ok" ? " du" : "") + ($("cam").classList.contains("contain") ? " contain" : ""); }
 /* sẵn sàng: thấy trọn người, đúng tư thế chuẩn bị của mẫu, và giữ yên gần một giây */
 function sanSang(p, t) {
   const H = CAM.hist; H.push({ t, p }); while (H.length > 1 && t - H[0].t > 800) H.shift(); const nguong = Math.max(.5, .74 - .014 * (t - PR.t0) / 1000); let loi = ""; PR.loiK = "tuthe"; CAM.parts = {};
@@ -351,13 +365,13 @@ const tb = a => { const o = new Float32Array(39); for (const h of a) for (let i 
 /* tay chân dời bao xa giữa hai dáng, tính theo thân người và bỏ phần cả người di chuyển */
 function diChuyen(a, b) { const s = (Pose.size(a) + Pose.size(b)) / 2, h = Pose.mid(a, 7, 8), g = Pose.mid(b, 7, 8); let d = 0; for (const i of [3, 4, 5, 6, 9, 10, 11, 12]) if (V(a, i) > .35 && V(b, i) > .35) d += Math.hypot(X(a, i) - h[0] - X(b, i) + g[0], Y(a, i) - h[1] - Y(b, i) + g[1]) / s; return d; }
 async function vao() {
-  const id = PR.id; PR.st = "nap"; PR.boqua = false; camT(""); $("cam").classList.remove("cho", "du"); gy("Chuẩn bị"); PR.U = []; PR.sai = 0; PR.tVao = performance.now();
+  const id = PR.id; PR.st = "nap"; PR.boqua = false; camT(""); $("cam").classList.remove("doi", "du"); gy("Chuẩn bị"); PR.U = []; PR.sai = 0; PR.tVao = performance.now();
   const pre = PR.b0 >= 4, r = S.sp; v.pause(); seek(pre ? beatT(PR.b0 - 4) - .06 : Math.max(0, beatT(PR.b0) - .02)); try { if (v.seeking) await ev(v, "seeked", 2500); } catch (x) {}
   if (id !== PR.id || !PR.on) return; await audio(); if (id !== PR.id || !PR.on || PR.st !== "nap") return; PR.tVao = performance.now();
   if (pre) return go(); const p = period() / r, t = A.ac ? A.ac.currentTime + .1 : 0; PR.st = "dem"; [5, 6, 7, 8].forEach((n, i) => { sayCount(n, t + i * p); }); let i = 0; const step = () => { if (i < 4) { $("dSo").textContent = 5 + i; $("dSo").classList.add("cb"); i++; later(p * 1000, step); } else go(); }; later(100, step);
 }
 /* ===== Không theo động tác thì dừng ngay ===== */
-const NGUONG = () => S.dung === 2 ? .42 : .34, canh = () => S.dung && PR.cam && !PR.mu && (Eye.ready || Eye.test);
+const NGUONG = () => S.dung === 2 ? .42 : .34, canh = () => (S.dung || PR.kiem) && PR.cam && !PR.mu && (Eye.ready || Eye.test);
 function dungLai(k, loi, giong) {
   if (PR.st !== "run" && PR.st !== "pre") return; v.pause(); PR.st = "nghi"; PR.sai = 0; $("dSo").textContent = ""; PR.ngat[k] = (PR.ngat[k] || 0) + 1; const i = PR.q.indexOf(k); if (i >= 0) PR.qi = i;
   gy(loi, "sua"); const d = speak([giong]); later(Math.max(1500, d * 1000 + 250), runSeg);
@@ -380,7 +394,7 @@ function evalCount(i) {
   if (!best) return; rec.bp = best.u.p; const tu = tr && tr.bp || !tr && (PR.U.filter(u => Math.abs(u.t - beatT(i - 1) - .1 * r) < .3 * r)[0] || {}).p; rec.du = tu ? diChuyen(tu, rec.bp) : rec.dt; rec.s = best.m.s; rec.fx = best.m.s < .92 ? Pose.fixes(best.u.p, tg, mv) : []; const pv = L.track.target(beatT(i - 1)); rec.moved = pv ? 1 - Pose.match(pv, tg, mv).s : 0;
   cell.className = rec.s >= .8 ? "g3" : rec.s >= .6 ? "g2" : "g1"; if (K(beatAt(now())) === c) cell.classList.add("on");
   /* thuộc nhịp này: đúng dáng, và có tự di chuyển chứ không đứng yên trúng dáng */
-  if (PR.kiem) { rec.thuoc = rec.s >= .6 && (rec.dt < .8 || rec.du > rec.dt * .3); PR.tong++; if (rec.thuoc) PR.dung++; cell.className = (rec.thuoc ? "g3" : "g1") + (cell.classList.contains("on") ? " on" : ""); return gy(`Đúng ${PR.dung} trên ${PR.tong} nhịp`); }
+  if (PR.kiem) { rec.thuoc = rec.s >= .6 && (rec.dt < .8 || rec.du > rec.dt * .3); const all = [...Object.values(PR.log).map(a => a[a.length - 1]).filter(R => R.k !== PH(i) && R.nh).flatMap(R => R.nh.map(z => z[1])), ...PR.cur.filter(q => q.mau && PH(q.i) === PH(i)).map(q => !!q.thuoc)]; PR.tong = all.length; PR.dung = all.filter(Boolean).length; cell.className = (rec.thuoc ? "g3" : "g1") + (cell.classList.contains("on") ? " on" : ""); return gy(`Đúng ${PR.dung} trên ${PR.tong} nhịp`); }
   const f = rec.s < .8 && Pose.digest([rec])[0]; if (PR.st === "run") f ? gy(`Nhịp ${c}: ${low(txt(f.k))}`, "sua") : rec.s >= .8 ? gy(`Nhịp ${c}: đúng rồi`, "ok") : 0;
 }
 const low = s => s ? s[0].toLowerCase() + s.slice(1) : "";
@@ -422,10 +436,10 @@ function jump(d) { if (!$("kq").hidden || PR.st === "mo" || PR.st === "tai") ret
 function unpause() { PR.paused = false; $("tG").textContent = "Tạm dừng"; }
 function pause(on) { if (!PR.on || PR.paused === on || !["pre", "run", "nghi", "dem", "ket", "cho"].includes(PR.st)) return; if (on) { PR.paused = true; PR.left = PR.next ? PR.next.at - performance.now() : 0; v.pause(); $("tG").textContent = "Tập tiếp"; } else { unpause(); if (PR.next) PR.next.at = performance.now() + PR.left; if ((PR.st === "pre" || PR.st === "run") && PR.cam && !PR.mu) { const i = PR.q.indexOf(PR.st === "pre" ? PR.k : dangO()); if (i >= 0) PR.qi = i; audio(); runSeg(); } else if (PR.st === "cho") { PR.t0 = performance.now(); PR.giu = 0; } else if (PR.st === "pre" || PR.st === "run" || PR.st === "ket") { audio(); v.play().catch(() => {}); } } }
 $("tG").onclick = () => { if (PR.st === "cham") { $("tG").textContent = "Tạm dừng"; audio(); go(); } else pause(!PR.paused); }; $("tL").onclick = () => jump(-1); $("tN").onclick = () => jump(1); $("tX").onclick = stopPractice;
-function stopPractice() { PR.on = false; PR.st = ""; PR.next = null; PR.b0 = PR.b1 = null; PR.duck = 0; $("cam").classList.remove("cho", "du"); camT(""); v.pause(); try { v.volume = 1; } catch (e) {} camOff(); try { lock && lock.release(); } catch (e) {} lock = null; $("home").append($("stage")); $("tap").hidden = true; document.body.classList.remove("dangtap"); dirty = true; board(); scrollTo(0, PR.y || 0); }
+function stopPractice() { PR.on = false; PR.st = ""; PR.next = null; PR.b0 = PR.b1 = null; PR.duck = 0; $("cam").classList.remove("doi", "du"); camT(""); v.pause(); try { v.volume = 1; } catch (e) {} camOff(); try { lock && lock.release(); } catch (e) {} lock = null; $("home").append($("stage")); $("tap").hidden = true; document.body.classList.remove("dangtap"); dirty = true; board(); scrollTo(0, PR.y || 0); }
 /* chấm thuộc bài: tính theo số nhịp nhớ đúng */
 function ketKiem() {
-  v.pause(); camOff(); $("cam").classList.remove("cho", "du"); camT(""); PR.st = "kq"; const q = $("kq"), R = Object.keys(PR.log).map(Number).sort((a, b) => a - b).map(k => PR.log[k][PR.log[k].length - 1]).filter(r => r.nh && r.nh.length), n = R.reduce((a, r) => a + r.nh.length, 0), d = R.reduce((a, r) => a + r.nh.filter(z => z[1]).length, 0), p = n ? d / n : 0, quen = R.map(r => [r.k, r.nh.filter(z => !z[1]).map(z => z[0])]).filter(z => z[1].length), het = R.length && R[R.length - 1].k >= L.ph.length - 1;
+  v.pause(); camOff(); $("cam").classList.remove("doi", "du"); camT(""); PR.st = "kq"; const q = $("kq"), R = Object.keys(PR.log).map(Number).sort((a, b) => a - b).map(k => PR.log[k][PR.log[k].length - 1]).filter(r => r.nh && r.nh.length), n = R.reduce((a, r) => a + r.nh.length, 0), d = R.reduce((a, r) => a + r.nh.filter(z => z[1]).length, 0), p = n ? d / n : 0, quen = R.map(r => [r.k, r.nh.filter(z => !z[1]).map(z => z[0])]).filter(z => z[1].length), het = R.length && R[R.length - 1].k >= L.ph.length - 1;
   if (het && !PR.daNhac) { L.thuoc = p; keepLesson(); $("thuoc").textContent = `Lần kiểm tra gần nhất: thuộc ${pct(p)}`; }
   const h = !n ? "Chưa chấm được" : p >= .9 ? "Bạn đã thuộc bài, " + pct(p) : p >= .6 ? "Bạn gần thuộc bài, " + pct(p) : "Bạn chưa thuộc bài, " + pct(p), y = quen.length ? quen.reduce((a, b) => b[1].length > a[1].length ? b : a) : null;
   q.innerHTML = `<div class="w"><h2>${h}</h2><p style="font-size:19px">${n ? `Nhớ đúng ${d} trên ${n} nhịp${PR.daNhac ? ", có bật nhắc bài" : ""}${het ? "" : ", chưa nhảy hết bài"}.` : "Camera chưa thấy rõ bạn. Lùi xa cho thấy cả đầu và bàn chân rồi kiểm tra lại."}</p>${R.length ? `<div class="cot">${R.map(r => { const a = r.nh.filter(z => z[1]).length / r.nh.length; return `<div class="${a < .7 ? "y" : ""}">Đoạn ${r.k + 1}<b><i style="width:${pct(a)}"></i></b><span>${pct(a)}</span></div>`; }).join("")}</div>` : ""}${quen.length ? `<h3 style="font-size:24px">Chỗ bạn quên</h3><ol>${quen.map(z => `<li>Đoạn ${z[0] + 1}, nhịp ${z[1].join(", ")}</li>`).join("")}</ol>` : ""}<div class="dk" id="kqB"></div></div>`;
@@ -433,7 +447,7 @@ function ketKiem() {
 }
 function result() {
   if (PR.kiem) return ketKiem();
-  v.pause(); camOff(); $("cam").classList.remove("cho", "du"); camT(""); PR.st = "kq"; const ks = Object.keys(PR.log).map(Number).sort((a, b) => a - b), last = ks.map(k => PR.log[k].filter(r => r.s !== null).pop()).filter(Boolean), all = last.length ? last.reduce((s, r) => s + r.s, 0) / last.length : null, q = $("kq");
+  v.pause(); camOff(); $("cam").classList.remove("doi", "du"); camT(""); PR.st = "kq"; const ks = Object.keys(PR.log).map(Number).sort((a, b) => a - b), last = ks.map(k => PR.log[k].filter(r => r.s !== null).pop()).filter(Boolean), all = last.length ? last.reduce((s, r) => s + r.s, 0) / last.length : null, q = $("kq");
   const m = {}; for (const r of last) for (const f of r.fx) { const z = m[f.k] = m[f.k] || { k: f.k, v: 0, d: [] }; z.v += f.v; z.d.push(`đoạn ${r.k + 1} nhịp ${f.at.sort((a, b) => a - b).join(", ")}`); } const top = Object.values(m).sort((a, b) => b.v - a.v).filter(f => f.v > .5).slice(0, 4), tm = [[late, "Vào chậm hơn nhạc"], [early, "Vào sớm hơn nhạc"]].map(([f, n]) => [n, last.filter(f).map(r => r.k + 1)]).filter(z => z[1].length), ng = Object.entries(PR.ngat), weak = last.length ? last.reduce((a, b) => b.s < a.s ? b : a) : null;
   q.innerHTML = `<div class="w"><h2>${ks.length && ks[ks.length - 1] < L.ph.length - 1 ? `Xong tới đoạn ${ks[ks.length - 1] + 1} trên ${L.ph.length}` + (all === null ? "" : ", khớp " + pct(all)) : all === null ? "Xong cả bài" : all > .85 ? "Rất khớp với bài mẫu, " + pct(all) : all > .7 ? "Khá khớp với bài mẫu, " + pct(all) : "Khớp " + pct(all) + " với bài mẫu"}</h2>${last.length ? `<div class="cot">${last.map(r => `<div class="${r.s < .7 ? "y" : ""}">Đoạn ${r.k + 1}<b><i style="width:${pct(r.s)}"></i></b><span>${pct(r.s)}</span></div>`).join("")}</div>` : `<p>${PR.cam ? "Camera chưa thấy rõ bạn nên chưa chấm được. Lần sau lùi xa để thấy cả đầu và bàn chân." : "Bật camera ở lần tập sau để app chấm và góp ý động tác."}</p>`}${top.length + tm.length + ng.length ? `<h3 style="font-size:24px">Cần chỉnh</h3><ol>${ng.length ? `<li>Phải dừng giữa chừng: ${ng.map(([k, n]) => `đoạn ${+k + 1} (${n} lần)`).join(", ")}</li>` : ""}${tm.map(z => `<li>${z[0]}: đoạn ${z[1].join(", ")}</li>`).join("")}${top.map(f => `<li>${esc(txt(f.k))}: ${f.d.join("; ")}</li>`).join("")}</ol>` : ""}<div class="dk" id="kqB"></div></div>`;
   const add = (t, c, f) => { const b = document.createElement("button"); b.textContent = t; b.className = c; b.onclick = f; $("kqB").append(b); };
