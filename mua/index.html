@@ -60,13 +60,14 @@ button:disabled{opacity:.45;cursor:default}
 .seg button{border-radius:0;background:none;padding-inline:14px}
 .seg button[aria-pressed=true]{background:var(--dam);color:#fff}
 #tapcam{background:var(--sang);color:var(--dam);font-size:21px;font-weight:800;min-height:64px;width:100%}
+#kiem{background:var(--dam);color:#fff;font-size:19px;font-weight:800;min-height:62px;width:100%;line-height:1.25}#kiem span{display:block;font-size:16px;font-weight:400}#thuoc:empty{display:none}#thuoc{font-weight:600}
 .ph{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between}
 .ph button{background:none;text-decoration:underline;text-underline-offset:4px;padding-inline:0}
 @media(max-width:760px){.hai{grid-template-columns:minmax(0,1fr)}#stage{height:36vh;min-height:240px}.ten{align-items:center}.dau h1{font-size:26px}}
 </style>
 <section class="san"><div class="w">
   <header class="dau"><h1>Tập múa</h1><button id="them">Thêm bài mẫu</button><claude-header></claude-header></header>
-  <input type="file" id="file" accept="video/*,audio/*" hidden>
+  <input type="file" id="file" accept="video/*" hidden><input type="file" id="fnhac" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac" hidden>
   <div id="ds" role="group" aria-label="Danh sách bài tập"></div>
   <h2 id="hd">Tập từng đoạn</h2>
   <div id="doan" role="group" aria-label="Tập từng đoạn"></div>
@@ -78,7 +79,9 @@ button:disabled{opacity:.45;cursor:default}
       <div class="nhip" id="row"></div>
       <div class="dk"><button class="chinh" id="play">Phát mẫu</button><div class="seg" id="sp" role="group" aria-label="Tốc độ"><button data-v="0.5">50%</button><button data-v="0.75">75%</button><button data-v="1">100%</button></div><button id="lat" aria-pressed="false">Lật gương</button><button id="xuong" aria-pressed="false">Khung xương</button></div>
       <button id="tapcam">Bật camera, nhảy cả bài</button>
-      <div class="ph"><span id="chonTxt"></span><button id="khongcam">Tập không camera</button><button id="lai" hidden>Đọc lại động tác</button><button id="xoa" hidden>Xóa bài này</button></div>
+      <button id="kiem">Kiểm tra thuộc bài<span>Chỉ có nhạc và người que, không xem mẫu</span></button>
+      <div class="ph"><span id="chonTxt"></span><button id="khongcam">Tập không camera</button><button id="themnhac" hidden>Ghép nhạc riêng</button><button id="lai" hidden>Đọc lại động tác</button><button id="xoa" hidden>Xóa bài này</button></div>
+      <p id="thuoc"></p>
     </div>
   </div>
 </div></section>
@@ -131,6 +134,7 @@ body.dangtap{overflow:hidden}.dangtap .san,.dangtap .khoi,.dangtap .kho{display:
   <div><h3>Chỉnh nhịp đếm</h3>
     <div class="hang" id="hTheo"><span>Đếm theo</span><div class="seg" id="theo"><button data-v="nhac">Nhạc</button><button data-v="dongtac">Động tác</button></div></div>
     <p style="color:var(--mute);margin-top:10px">App tự đếm. Nếu nhịp 1 bị lệch, phát mẫu rồi sửa tại đây.</p>
+    <div class="dk" id="hLech"><button id="qs">Người que vào sớm 1 nhịp</button><button id="qm">Người que vào muộn 1 nhịp</button></div>
     <div class="dk"><button id="n1">Chỗ này là nhịp 1</button><button id="nl">Lùi 1 nhịp</button><button id="nt">Tới 1 nhịp</button><button id="nx2">Đếm nhanh gấp đôi</button><button id="nd2">Đếm chậm một nửa</button><button id="ns">Đếm sớm hơn chút</button><button id="nm">Đếm muộn hơn chút</button></div>
     <div class="dk"><button id="go" class="chinh" style="min-height:64px;flex:1;background:var(--dam)">Gõ theo nhạc để đặt nhịp</button></div>
     <p id="goTxt" style="margin-top:8px;color:var(--mute)">Bấm đều tay theo nhạc ít nhất 8 lần, lần đầu là nhịp 1.</p>
@@ -153,6 +157,16 @@ body.dangtap{overflow:hidden}.dangtap .san,.dangtap .khoi,.dangtap .kho{display:
 .phu button{background:rgba(255,255,255,.14);color:#fff}.phu button.vang{background:var(--sang);color:var(--dam);font-weight:800}
 #tb{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:40;background:var(--dam);color:#fff;border:2px solid var(--sang);border-radius:16px;padding:12px 18px;width:max-content;max-width:min(92vw,560px)}
 </style>
+<style>
+#tm{padding:clamp(16px,4vw,40px);overflow:auto;justify-content:center}#tm .h{width:min(100%,560px);margin:0 auto;display:grid;gap:16px}
+.o2{display:grid;gap:8px;background:#360a1e;border-radius:18px;padding:16px}.o2 h3{font-size:20px}.o2 p{overflow-wrap:anywhere}.o2 .g{color:#d9a9bb}
+</style>
+<div class="phu" id="tm" hidden><div class="h">
+  <h2 style="font-size:28px">Thêm bài mẫu</h2>
+  <div class="o2"><h3>1. Clip múa</h3><p id="tmC">Chưa chọn</p><button id="tmClip">Chọn clip</button></div>
+  <div class="o2"><h3>2. Nhạc riêng, không bắt buộc</h3><p class="g">Thêm khi clip không có nhạc hoặc nhạc không rõ. App đọc động tác trong clip rồi ghép vào nhạc, bài chỉ còn nhạc và người que.</p><p id="tmN">Chưa chọn</p><div class="dk"><button id="tmNhac">Chọn nhạc</button><button id="tmBo" hidden>Bỏ nhạc này</button></div></div>
+  <div class="dk"><button id="tmGo" class="vang" style="flex:1;min-height:58px;font-size:19px" disabled>Đọc bài</button><button id="tmX">Hủy</button></div>
+</div></div>
 <div class="phu" id="pt" hidden>
   <div class="o"><video id="pv" playsinline webkit-playsinline muted></video><canvas id="pc"></canvas></div>
   <div class="tx"><h2 id="ptH" style="font-size:26px">Đang nghe nhạc</h2><p id="ptP"></p><div class="tien"><i id="ptB"></i></div>
@@ -169,7 +183,7 @@ body.dangtap{overflow:hidden}.dangtap .san,.dangtap .khoi,.dangtap .kho{display:
 #cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;will-change:transform}#cam video{object-fit:cover;transform:scaleX(-1)}
 #cam.contain video{object-fit:contain}
 #camT{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:18px;gap:14px;font-size:19px;background:rgba(13,3,8,.62)}
-#camT:not(.nhe){position:fixed;inset:calc(70px + env(safe-area-inset-top)) 8px 8px;z-index:6;background:#1d0812;border-radius:18px;overflow:auto}#camT.nhe{inset:auto 10px 10px;border-radius:16px;padding:12px;gap:10px;background:rgba(13,3,8,.72);font-size:18px}#camT.tran{background:none;padding:0}#camT.tran button:not(.vang){background:rgba(13,3,8,.8)}#cam.cho::after{content:"";position:absolute;inset:0;border:7px solid var(--sua);border-radius:18px;pointer-events:none}#cam.du::after{border-color:var(--ok)}
+#camT:not(.nhe){position:fixed;inset:calc(70px + env(safe-area-inset-top)) 8px 8px;z-index:6;background:#1d0812;border-radius:18px;overflow:auto}#camT.nhe{inset:auto 10px 10px;border-radius:16px;padding:12px;gap:10px;background:rgba(13,3,8,.72);font-size:18px}#camT.tran{background:none;padding:0;inset:10px 0 auto}#camT.tran button:not(.vang){background:rgba(13,3,8,.8)}#cam.cho::after{content:"";position:absolute;inset:0;border:7px solid var(--sua);border-radius:18px;pointer-events:none}#cam.du::after{border-color:var(--ok)}
 #camT a{display:grid;place-items:center;min-height:46px;padding:10px 18px;border-radius:14px;text-decoration:none;font-weight:800;background:var(--sang);color:var(--dam)}
 #dSo{position:absolute;z-index:3;left:50%;top:10px;transform:translateX(-50%);font-size:clamp(96px,17vmin,190px);line-height:.86;font-weight:800;color:var(--sang);text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none;font-variant-numeric:tabular-nums}
 #dSo.cb{color:#fff}
@@ -180,6 +194,7 @@ body.dangtap{overflow:hidden}.dangtap .san,.dangtap .khoi,.dangtap .kho{display:
 .du{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 @media(orientation:portrait){.giua{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,.82fr) minmax(0,1fr)}#dSo{left:12px;top:8px;transform:none}#diem{font-size:26px}}
 .giua.to{display:block}.giua.to #cam{height:100%}.giua.to .cho{position:absolute;z-index:2;left:10px;top:10px;width:min(42%,320px);height:44%;border-radius:18px}.giua.to #dSo{left:auto;right:14px;top:10px;transform:none}.giua.to #diem{top:auto;bottom:10px}
+.giua.kiem{display:block}.giua.kiem .cho{position:absolute;left:0;top:0;width:4px;height:4px;min-height:0;opacity:.01;overflow:hidden;pointer-events:none}.giua.kiem #cam{height:100%}.giua.kiem #cam video{opacity:0}.giua.kiem #dSo{color:var(--ink);text-shadow:none;left:14px;top:10px;transform:none}
 .giua.mot{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 #kq{position:absolute;inset:0;z-index:5;background:#1d0812;overflow:auto;padding:clamp(16px,3vw,40px)}
 #kq .w{display:grid;gap:20px}
@@ -200,11 +215,12 @@ body.dangtap{overflow:hidden}.dangtap .san,.dangtap .khoi,.dangtap .kho{display:
 </div>
 <div id="tb" role="alert" hidden></div>
 
-<script src="js/beat.js?v=6"></script>
-<script src="js/pose.js?v=6"></script>
-<script src="js/demo.js?v=6"></script>
-<script src="js/sound-in.js?v=6"></script>
-<script src="js/eye.js?v=6"></script>
-<script src="js/app.js?v=6"></script>
+<script src="js/beat.js?v=7"></script>
+<script src="js/pose.js?v=7"></script>
+<script src="js/demo.js?v=7"></script>
+<script src="js/sound-in.js?v=7"></script>
+<script src="js/ghep.js?v=7"></script>
+<script src="js/eye.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
 </body>
 </html>

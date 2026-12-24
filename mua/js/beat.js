@@ -160,16 +160,16 @@ function fromMotion(T, F, dur) {
     steady = false; const pk = []; for (let i = 1; i < M.n - 1; i++) if (M.env[i] > .7 && M.env[i] >= M.env[i - 1] && M.env[i] > M.env[i + 1]) pk.push(i); pk.sort((a, b) => M.env[b] - M.env[a]); const keep = []; for (const i of pk) if (keep.every(k => Math.abs(k - i) > .42 * FPS)) keep.push(i); keep.sort((a, b) => a - b);
     const md = median(diffs(keep)); bs = []; keep.forEach((k, i) => { if (i) { const g = k - keep[i - 1], c = Math.max(1, Math.round(g / md)); for (let q = 1; q < c; q++) bs.push((keep[i - 1] + g * q / c) / FPS); } bs.push(k / FPS); }); for (let t = bs[0] - md / FPS; t > 0; t -= md / FPS) bs.unshift(t); for (let t = bs[bs.length - 1] + md / FPS; t < dur; t += md / FPS) bs.push(t);
   }
-  bs = bs.filter(t => t <= dur); if (bs.length < 4) return null; return { bpm: 60 / median(diffs(bs)), beats: bs, one: firstHit(M, bs) % 8, steady, dur, src: "dongtac" };
+  bs = bs.filter(t => t <= dur); if (bs.length < 4) return null; const fh = firstHit(M, bs); return { bpm: 60 / median(diffs(bs)), beats: bs, one: fh % 8, vao: bs[fh], steady, dur, src: "dongtac" };
 }
 /* Đã có nhịp nhạc: dùng động tác để chọn đúng tốc độ đếm và đúng nhịp 1 */
 function align(b, T, F, dur) {
   const M = motionEnv(T, F, dur); b.src = "nhac"; if (!M || M.hits < 8) return b; const mids = b.beats.slice(1).map((t, i) => (t + b.beats[i]) / 2), e = lift(M, b.beats), z = lift(M, mids);
   if (b.bpm < 88 && z > .8 * e && z > 1.5) { b.beats = b.beats.flatMap((t, i) => i < mids.length ? [t, mids[i]] : [t]); b.one *= 2; b.bpm *= 2; }
   else if (b.bpm > 138) { const q = [0, 1].map(k => b.beats.filter((_, i) => i % 2 === k)), l = q.map(x => lift(M, x)), k = l[0] >= l[1] ? 0 : 1; if (l[k] > 1.7 * l[1 - k]) { b.one = Math.max(0, (b.one - k) >> 1); b.beats = q[k]; b.bpm /= 2; } }
-  const s = firstHit(M, b.beats), d = (((s - b.one) % 8) + 8) % 8; if (d && (d === 4 || M.start > 1.2)) b.one = s; b.one = ((b.one % 8) + 8) % 8; b.khop = lift(M, b.beats); return b;
+  const s = firstHit(M, b.beats); b.vao = b.beats[s]; const d = (((s - b.one) % 8) + 8) % 8; if (d && (d === 4 || M.start > 1.2)) b.one = s; b.one = ((b.one % 8) + 8) % 8; b.khop = lift(M, b.beats); return b;
 }
 /* Không có gì để dựa vào: đếm đều */
 const even = (dur, bpm = 100) => ({ bpm, beats: Array.from({ length: Math.max(8, Math.floor((dur - .2) * bpm / 60)) }, (_, i) => .2 + i * 60 / bpm), one: 0, steady: true, dur, src: "deu" });
-root.Beat = { fromMotion, align, even, motionEnv, analyze, fromTaps, median, diffs };
+root.Beat = { onset, fromMotion, align, even, motionEnv, analyze, fromTaps, median, diffs };
 })(typeof window === "undefined" ? globalThis : window);
