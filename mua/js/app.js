@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id), { Track, X, Y, V } = Pose;
 const url = p => new URL(p, document.baseURI).href;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-const S = Object.assign({ sp: 1, kieu: "doan", lap: 2, dem: "voice", gop: 1, bo: "chia", xuong: true, nhe: 0 }, store.get("mua-set", {}));
+const S = Object.assign({ sp: 1, kieu: "doan", lap: 2, dem: "voice", gop: 1, bo: "chia", xuong: true, nhe: 0, dung: 2 }, store.get("mua-set", {}));
 const save = () => store.set("mua-set", S);
 const pct = v => Math.round(v * 100) + "%", wait = ms => new Promise(r => setTimeout(r, ms));
 const v = $("v"), vc = $("vc"), cv = $("cv"), cc = $("cc");
@@ -24,7 +24,7 @@ function keepLesson() { if (L.id === "demo") return store.set("mua-demo", L.best
 
 /* ===== Âm thanh: giọng đếm và góp ý đặt đúng giờ bằng Web Audio ===== */
 const A = { ac: null, buf: null, idx: null, off: 0, out: null };
-const voiceFile = Promise.all([fetch(url("voice.json?v=5")).then(r => r.json()), fetch(url("voice.mp3?v=5")).then(r => r.arrayBuffer())]).catch(() => null);
+const voiceFile = Promise.all([fetch(url("voice.json?v=6")).then(r => r.json()), fetch(url("voice.mp3?v=6")).then(r => r.arrayBuffer())]).catch(() => null);
 voiceFile.then(r => { if (r) A.idx = r[0].clips; });
 async function audio() {
   try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
@@ -146,8 +146,8 @@ $("bang").addEventListener("click", e => { const b = e.target.closest("button");
 const playTxt = () => { $("play").textContent = v.paused ? "Phát mẫu" : "Dừng"; };
 v.addEventListener("play", playTxt); v.addEventListener("pause", () => { playTxt(); if (!PR.on) stopAt = null; }); v.addEventListener("ended", playTxt);
 $("play").onclick = async () => { stopAt = null; if (!v.paused) return v.pause(); if (v.ended || v.currentTime > (v.duration || 1e9) - .3) seek(0); const p = v.play(); audio(); try { await p; } catch (e) { toast("Trình duyệt chưa phát được bài này. Bấm lại lần nữa giúp mình."); } resetSched(v.currentTime); };
-const segs = { sp: b => setSpeed(+b), tSp: b => setSpeed(+b), lap: b => { S.lap = +b; }, dem: b => { S.dem = b; }, gop: b => { S.gop = +b; }, nhe: b => { S.nhe = +b; }, theo: b => doiNhip(b) };
-function syncSegs() { press("lap", S.lap); press("dem", S.dem); press("gop", S.gop); press("nhe", S.nhe); $("xuong").setAttribute("aria-pressed", S.xuong); }
+const segs = { sp: b => setSpeed(+b), tSp: b => setSpeed(+b), lap: b => { S.lap = +b; }, dem: b => { S.dem = b; }, gop: b => { S.gop = +b; }, nhe: b => { S.nhe = +b; }, dung: b => { S.dung = +b; }, theo: b => doiNhip(b) };
+function syncSegs() { press("lap", S.lap); press("dem", S.dem); press("gop", S.gop); press("nhe", S.nhe); press("dung", S.dung); $("xuong").setAttribute("aria-pressed", S.xuong); }
 for (const id in segs) $(id).addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; segs[id](b.dataset.v); save(); syncSegs(); });
 $("lat").onclick = () => { L.flip = !L.flip; keepLesson(); openLesson(L, true); };
 $("xuong").onclick = () => { S.xuong = !S.xuong; save(); syncSegs(); };
@@ -259,17 +259,17 @@ async function camLoop() {
   }
 }
 function onUser(q, at) {
-  const t = performance.now(); CAM.asp = cv.videoWidth / cv.videoHeight || 1; if (!q) { if (t - CAM.at > 600) CAM.p = null; return; }
+  const t = performance.now(); CAM.asp = cv.videoWidth / cv.videoHeight || 1; if (!q) { if (t - CAM.at > 600) { CAM.p = null; if (PR.st === "cho") { PR.giu = 0; PR.loiK = "back"; choVao("Chưa thấy bạn trong khung hình", "sua"); } } return; }
   const p = Pose.mirror(q); if (CAM.p && t - CAM.at < 250) for (let i = 0; i < p.length; i++) if (i % 3 !== 2) p[i] = p[i] * .68 + CAM.p[i] * .32;
-  CAM.p = p; CAM.at = t; const vis = [1, 2, 7, 8, 9, 10, 11, 12].every(i => V(p, i) > .5 && Y(p, i) > -.02 && Y(p, i) < 1.02); CAM.full = vis; if (!vis) CAM.since = 0; else if (!CAM.since) CAM.since = t;
-  if (PR.st === "run" || PR.st === "pre") { const s = at - .05 * v.playbackRate, r = v.playbackRate, k = PR.b0 !== null ? PH(Math.max(PR.b0, beatAt(s))) : 0, mv = L.ph[k] && L.ph[k].mv; PR.U.push({ t: s, p }); if (PR.U.length > 400) PR.U.splice(0, 100); let b = null; for (const g of [0, .15, .3]) { const tg = L.track.target(s - g * r), m = tg && Pose.match(p, tg, mv); if (m && (!b || m.s > b.s)) b = m; } CAM.parts = b ? b.parts : {}; }
+  CAM.p = p; CAM.at = t; const vis = [1, 2, 7, 8, 9, 10, 11, 12].every(i => V(p, i) > .5 && Y(p, i) > -.02 && Y(p, i) < 1.02); CAM.full = vis; if (PR.st === "cho") return sanSang(p, t);
+  if (PR.st === "run" || PR.st === "pre") { const s = at - .05 * v.playbackRate, r = v.playbackRate, k = PR.b0 !== null ? PH(Math.max(PR.b0, beatAt(s))) : 0, mv = L.ph[k] && L.ph[k].mv; PR.U.push({ t: s, p }); if (PR.U.length > 400) PR.U.splice(0, 100); let b = null; for (const g of [0, .15, .3]) { const tg = L.track.target(s - g * r), m = tg && Pose.match(p, tg, mv); if (m && (!b || m.s > b.s)) b = m; } CAM.parts = b ? b.parts : {}; lechLau(b, t, s); }
 }
 const ghost = document.createElement("canvas");
 function drawCam(t) {
   const [x, w, h] = fit(cc); const vw = cv.videoWidth, vh = cv.videoHeight; if (!vw || !w) return;
   const a = w / h, c = CAM.asp, crop = a > c ? c / a : a / c, cover = crop > .6; $("cam").classList.toggle("contain", !cover); const k = cover ? Math.max(w / c, h) : Math.min(w / c, h), m = q => [w / 2 + (q[0] + c / 2) * k, h / 2 + (q[1] - .5) * k]; m.k = k;
-  const p = CAM.p; if (!p) return; const tg = (PR.st === "run" || PR.st === "pre") && L.track.target(t + .08 * v.playbackRate);
-  if (tg && Q < 2) { const su = Pose.size(p), st = Pose.size(tg), f = CAM.sc = CAM.sc ? CAM.sc * .92 + su / st * .08 : su / st, hu = Pose.mid(p, 7, 8), ht = Pose.mid(tg, 7, 8), fy = Math.max(Y(p, 11), Y(p, 12)), g = new Float32Array(tg), lo = Math.max(Y(tg, 11), Y(tg, 12)), full = CAM.full;
+  const p = CAM.p; if (!p) return; const cho = PR.st === "cho", tg = cho ? PR.goc : (PR.st === "run" || PR.st === "pre") && L.track.target(t + .08 * v.playbackRate);
+  if (tg && (cho || Q < 2)) { const su = Pose.size(p), st = Pose.size(tg), f = CAM.sc = CAM.sc ? CAM.sc * .92 + su / st * .08 : su / st, hu = Pose.mid(p, 7, 8), ht = Pose.mid(tg, 7, 8), fy = Math.max(Y(p, 11), Y(p, 12)), g = new Float32Array(tg), lo = Math.max(Y(tg, 11), Y(tg, 12)), full = CAM.full;
     for (let i = 0; i < 13; i++) { g[i * 3] = hu[0] + (tg[i * 3] - ht[0]) * f; g[i * 3 + 1] = full ? fy + (tg[i * 3 + 1] - lo) * f : hu[1] + (tg[i * 3 + 1] - ht[1]) * f; }
     const d = .5, gw = Math.ceil(w * d), gh = Math.ceil(h * d); if (ghost.width !== gw || ghost.height !== gh) { ghost.width = gw; ghost.height = gh; } const y = ghost.getContext("2d"); y.setTransform(1, 0, 0, 1, 0, 0); y.clearRect(0, 0, gw, gh); y.setTransform(d, 0, 0, d, 0, 0); Pose.paint(y, g, m, "#ffd9e5"); x.globalAlpha = .34; x.drawImage(ghost, 0, 0, w, h); x.globalAlpha = 1; }
   bones(x, p, m, Math.max(5, h / 90), z => { const s = CAM.parts[z]; return s === undefined || !tg ? "#fff" : s > .72 ? "#4fe3c1" : s > .5 ? "#ffd23f" : "#ff9a3c"; });
@@ -284,35 +284,74 @@ $("tBo").onclick = () => { S.bo = S.bo === "to" ? "chia" : "to"; save(); layout(
 async function practice(cam, o = {}) {
   if (!L.sel.size) { L.sel = null; prep(); board(); } stopAt = null; v.pause();
   try { const p = v.play(); if (p) p.then(() => { if (PR.st !== "run" && PR.st !== "pre") v.pause(); }).catch(() => {}); } catch (e) {}
-  audio(); Object.assign(PR, { on: true, st: "mo", cam, o, kieu: o.kieu || "lien", q: o.q || [...L.sel].sort((a, b) => a - b), qi: 0, rep: 1, log: {}, b0: 1e9, b1: 1e9, duck: 0, U: [], next: null, paused: false, id: (PR.id || 0) + 1 }); const id = PR.id;
+  audio(); Object.assign(PR, { on: true, st: "mo", cam, o, kieu: o.kieu || "lien", q: o.q || [...L.sel].sort((a, b) => a - b), qi: 0, rep: 1, log: {}, b0: 1e9, b1: 1e9, duck: 0, U: [], next: null, paused: false, ngat: {}, boqua: false, goc: null, id: (PR.id || 0) + 1 }); const id = PR.id;
   $("tap").hidden = false; $("kq").hidden = true; PR.y = scrollY; Q = S.nhe ? 2 : 0; tickAt = slowN = 0; document.body.classList.add("dangtap"); $("cho").append($("stage")); dirty = true; layout(); $("dSo").textContent = ""; seek(beatT(B0(PR.q[0]))); $("tP").textContent = `Đoạn ${PR.q[0] + 1}`; $("diem").textContent = ""; $("tG").textContent = "Tạm dừng"; clearRow(); gy("");
   try { navigator.wakeLock.request("screen").then(l => { if (PR.on) lock = l; else l.release(); }).catch(() => {}); } catch (e) {}
   if (!cam) { PR.st = "san"; return runSeg(); }
   camT("Đang mở camera. Bấm Cho phép khi được hỏi."); PR.mu = false;
   try { await camOn(); } catch (e) { if (id !== PR.id || !PR.on) return; camOff(); const link = KHUNG || TRONGAPP; camT(camErr(e), [...(link ? [["Mở bằng trình duyệt", SAFARI]] : []), ["Thử lại", () => { stopPractice(); practice(true, o); }], ["Tập không camera", () => { PR.cam = false; layout(); camT(""); PR.st = "san"; runSeg(); }]]); return; }
-  if (id !== PR.id || !PR.on) return camOff(); CAM.on = true; CAM.since = 0; CAM.sc = 0; CAM.parts = {}; PR.st = "cho"; PR.t0 = performance.now(); PR.told = false; camLoop();
+  if (id !== PR.id || !PR.on) return camOff(); CAM.on = true; CAM.sc = 0; CAM.parts = {}; PR.st = "tai"; camLoop();
   /* camera hiện ngay, phần nhận dáng tải sau; tải không được thì vẫn soi gương và đếm nhịp */
-  const go1 = [["Bắt đầu luôn", () => { PR.st = "san"; camT(""); runSeg(); }]], xa = () => { if (PR.st === "cho") camT("Lùi ra xa 2 tới 3 mét cho thấy cả đầu và bàn chân, app sẽ tự đếm", go1, true); };
-  if (Eye.ready || Eye.test) xa(); else { camT("Camera đã bật. Đang tải phần nhận dáng", go1, true); Eye.load(p => { const q = $("camT").firstChild; if (PR.st === "cho" && q && !Eye.ready) q.textContent = `Camera đã bật. Đang tải phần nhận dáng, ${Math.min(99, Math.round(p * 100))}%`; }).then(() => { PR.t0 = performance.now(); xa(); }).catch(() => { if (id !== PR.id) return; PR.mu = true; toast("Máy này chưa chạy được phần nhận dáng. App vẫn đếm nhịp và cho bạn soi camera.", 7000); if (PR.st === "cho") { PR.st = "san"; camT(""); runSeg(); } }); }
+  if (Eye.ready || Eye.test) return runSeg();
+  camT("Camera đã bật. Đang tải phần nhận dáng", [["Bắt đầu luôn", () => { camT(""); runSeg(); }]], true);
+  Eye.load(p => { const q = $("camT").firstChild; if (PR.st === "tai" && q && !Eye.ready) q.textContent = `Camera đã bật. Đang tải phần nhận dáng, ${Math.min(99, Math.round(p * 100))}%`; }).then(() => { if (id === PR.id && PR.st === "tai") runSeg(); }).catch(() => { if (id !== PR.id) return; PR.mu = true; toast("Máy này chưa chạy được phần nhận dáng. App vẫn đếm nhịp và cho bạn soi camera.", 7000); if (PR.st === "tai") { camT(""); runSeg(); } });
 }
-function camT(t, bs = [], nhe = false) { const e = $("camT"); e.hidden = !t; e.classList.toggle("nhe", nhe); e.textContent = ""; if (!t) return; const p = document.createElement("p"); p.textContent = t; e.append(p); for (const [n, f] of bs) { const a = typeof f === "string", b = document.createElement(a ? "a" : "button"); b.textContent = n; b.className = bs[0][0] === n ? "vang" : ""; if (a) { b.href = f; b.target = "_blank"; b.rel = "noopener"; } else b.onclick = f; e.append(b); } }
+function camT(t, bs = [], nhe = false) { const e = $("camT"); e.hidden = !t && !bs.length; e.classList.toggle("nhe", nhe); e.classList.toggle("tran", !t); e.textContent = ""; if (t) { const p = document.createElement("p"); p.textContent = t; e.append(p); } for (const [n, f] of bs) { const a = typeof f === "string", b = document.createElement(a ? "a" : "button"); b.textContent = n; b.className = bs[0][0] === n ? "vang" : ""; if (a) { b.href = f; b.target = "_blank"; b.rel = "noopener"; } else b.onclick = f; e.append(b); } }
 function clearRow() { [...$("tRow").children].forEach(e => e.className = ""); }
 const later = (ms, f) => { PR.next = { at: performance.now() + ms, f }; };
 async function runSeg() {
   const id = PR.id, k = PR.q[PR.qi]; let e = k + 1; if (PR.kieu === "lien") while (PR.q.includes(e)) e++;
   PR.k = k; PR.ke = e; PR.b0 = B0(k); PR.b1 = Math.min(B0(e), L.beat.beats.length + 2); PR.ev = PR.b0; PR.U = []; PR.cur = []; PR.duck = 0; PR.st = "nap"; shown = null; clearRow(); $("diem").textContent = "";
   $("tP").textContent = PR.kieu === "lien" ? `Đoạn ${k + 1} trên ${L.ph.length}` : `Đoạn ${k + 1} trên ${L.ph.length}, lần ${PR.rep}`; gy("Chuẩn bị");
+  v.pause(); const g = Math.max(0, beatT(Math.max(0, PR.b0 - 1))); PR.goc = L.track.target(g); PR.sai = 0;
+  if (!PR.cam || PR.mu || PR.boqua || !(Eye.ready || Eye.test)) return vao();
+  /* chưa vào tư thế thì chưa chạy: hình mẫu đứng yên ở tư thế chuẩn bị */
+  seek(g); PR.st = "cho"; PR.t0 = performance.now(); PR.giu = 0; PR.loiK = "tuthe"; PR.nhac = PR.t0 + 1600; CAM.hist = []; choVao("Vào tư thế như hình mẫu", "sua");
+  const kh = PR.ngat[k] >= 2 && S.sp > .5, sp = S.sp > .75 ? .75 : .5; camT("", [["Bắt đầu luôn", () => { PR.boqua = true; vao(); }], ...(kh ? [[`Đoạn này khó, chậm lại còn ${pct(sp)}`, () => { setSpeed(sp); runSeg(); }]] : [])], true);
+}
+function choVao(t, c) { if (PR.loi !== t || $("gy").textContent !== t) { PR.loi = t; gy(t, c); } $("cam").className = "cho" + (c === "ok" ? " du" : "") + ($("cam").classList.contains("contain") ? " contain" : ""); }
+/* sẵn sàng: thấy trọn người, đúng tư thế chuẩn bị của mẫu, và giữ yên gần một giây */
+function sanSang(p, t) {
+  const H = CAM.hist; H.push({ t, p }); while (H.length > 1 && t - H[0].t > 800) H.shift(); const nguong = Math.max(.5, .74 - .014 * (t - PR.t0) / 1000); let loi = ""; PR.loiK = "tuthe"; CAM.parts = {};
+  if (!CAM.full) { loi = "Lùi ra xa cho thấy cả đầu và bàn chân"; PR.loiK = "back"; }
+  else {
+    if (PR.goc) { const m = Pose.match(p, PR.goc); CAM.parts = m.parts; if (m.s < nguong) { const f = Pose.digest([{ c: 0, fx: Pose.fixes(p, PR.goc) }])[0]; loi = "Vào tư thế như hình mẫu" + (f ? ": " + low(txt(f.k)) : ""); if (f) PR.loiK = f.k; } }
+    const n = Math.ceil(H.length / 3); if (!loi && H.length > 3 && diChuyen(tb(H.slice(0, n)), tb(H.slice(-n))) > .6) loi = "Đúng tư thế rồi, giữ yên";
+  }
+  if (!loi) PR.on2 = t; else if (PR.giu && t - PR.on2 < 280) return; /* rung nhẹ thoáng qua thì bỏ qua */
+  if (loi) { PR.giu = 0; return choVao(loi, loi.startsWith("Đúng") ? "ok" : "sua"); } if (!PR.giu) PR.giu = t; choVao("Tốt, giữ yên", "ok"); if (t - PR.giu > 850) vao();
+}
+const tb = a => { const o = new Float32Array(39); for (const h of a) for (let i = 0; i < 39; i++) o[i] += h.p[i] / a.length; return o; };
+/* tay chân dời bao xa giữa hai dáng, tính theo thân người và bỏ phần cả người di chuyển */
+function diChuyen(a, b) { const s = (Pose.size(a) + Pose.size(b)) / 2, h = Pose.mid(a, 7, 8), g = Pose.mid(b, 7, 8); let d = 0; for (const i of [3, 4, 5, 6, 9, 10, 11, 12]) if (V(a, i) > .35 && V(b, i) > .35) d += Math.hypot(X(a, i) - h[0] - X(b, i) + g[0], Y(a, i) - h[1] - Y(b, i) + g[1]) / s; return d; }
+async function vao() {
+  const id = PR.id; PR.st = "nap"; PR.boqua = false; camT(""); $("cam").classList.remove("cho", "du"); gy("Chuẩn bị"); PR.U = []; PR.sai = 0; PR.tVao = performance.now();
   const pre = PR.b0 >= 4, r = S.sp; v.pause(); seek(pre ? beatT(PR.b0 - 4) - .06 : Math.max(0, beatT(PR.b0) - .02)); try { if (v.seeking) await ev(v, "seeked", 2500); } catch (x) {}
-  if (id !== PR.id || !PR.on) return; await audio(); if (id !== PR.id || !PR.on || PR.st !== "nap") return;
+  if (id !== PR.id || !PR.on) return; await audio(); if (id !== PR.id || !PR.on || PR.st !== "nap") return; PR.tVao = performance.now();
   if (pre) return go(); const p = period() / r, t = A.ac ? A.ac.currentTime + .1 : 0; PR.st = "dem"; [5, 6, 7, 8].forEach((n, i) => { sayCount(n, t + i * p); }); let i = 0; const step = () => { if (i < 4) { $("dSo").textContent = 5 + i; $("dSo").classList.add("cb"); i++; later(p * 1000, step); } else go(); }; later(100, step);
+}
+/* ===== Không theo động tác thì dừng ngay ===== */
+const NGUONG = () => S.dung === 2 ? .42 : .34, canh = () => S.dung && PR.cam && !PR.mu && (Eye.ready || Eye.test);
+function dungLai(k, loi, giong) {
+  if (PR.st !== "run" && PR.st !== "pre") return; v.pause(); PR.st = "nghi"; PR.sai = 0; $("dSo").textContent = ""; PR.ngat[k] = (PR.ngat[k] || 0) + 1; const i = PR.q.indexOf(k); if (i >= 0) PR.qi = i;
+  gy(loi, "sua"); const d = speak([giong]); later(Math.max(1500, d * 1000 + 250), runSeg);
+}
+const dangO = () => PH(Math.max(PR.b0, Math.min(PR.b1 - 1, beatAt(now()))));
+/* sai liên tục giữa hai nhịp thì dừng luôn, không đợi hết câu */
+function lechLau(b, t, s) { if (PR.st !== "run" || !canh() || !b || s < beatT(PR.b0 + 1)) { PR.sai = 0; return; } if (b.s >= NGUONG() - .06) { PR.sai = 0; return; } if (!PR.sai) PR.sai = t; const ms = Math.max(900, 1300 * period() / v.playbackRate) * (S.dung === 2 ? 1 : 1.8); if (t - PR.sai > ms) dungLai(dangO(), "Dừng lại: bạn chưa theo động tác", "dung"); }
+/* sau mỗi nhịp: sai liền mấy nhịp, hoặc mẫu múa mà người tập đứng yên */
+function theoKip() {
+  if (PR.st !== "run" || !canh()) return; const ngay = S.dung === 2, C = PR.cur.filter(c => c.mau), n = ngay ? 2 : 4, z = C.slice(-n), k = PH(PR.ev - 1), avg = m => { const a = C.slice(-m); return a.length < m ? 1 : a.reduce((x, c) => x + (c.s ?? 0), 0) / m; };
+  if (z.length === n && z.every(c => c.dt > 1.5 && c.du < c.dt * .27)) return dungLai(k, "Dừng lại: bạn đang đứng yên, chưa theo động tác", "dung");
+  if (z.length === n && z.every(c => (c.s ?? 0) < NGUONG()) || avg(ngay ? 4 : 8) < (ngay ? .54 : .42)) { const f = Pose.digest(C.slice(-4).map(c => ({ c: c.c, fx: c.fx })))[0]; return dungLai(k, "Dừng lại: bạn chưa theo động tác" + (f ? `. ${txt(f.k)}` : ""), "dung"); }
 }
 async function go() { PR.st = "pre"; v.playbackRate = S.sp; try { v.volume = S.dem === "voice" ? .7 : 1; } catch (e) {} resetSched(v.currentTime); try { await v.play(); } catch (e) { PR.st = "cham"; gy("Bấm nút vàng để bắt đầu"); $("tG").textContent = "Bắt đầu"; } }
 function evalCount(i) {
   const r = v.playbackRate, b = beatT(i), tg = L.track.target(b), c = K(i), cell = $("tRow").children[c - 1]; if (c === 1 && i > PR.b0) clearRow();
-  const rec = { i, c, s: null, fx: [], lag: null }; PR.cur.push(rec); if (!PR.cam || !tg) return;
+  const rec = { i, c, s: null, fx: [], lag: null }; PR.cur.push(rec); if (!PR.cam || !tg) return; rec.mau = true; const tr = PR.cur[PR.cur.length - 2], tp = L.track.target(beatT(i - 1)); rec.dt = tp ? diChuyen(tp, tg) : 0;
   const mv = L.ph[PH(i)] && L.ph[PH(i)].mv, W = PR.U.filter(u => u.t > b - .5 * r && u.t < b + .62 * r); let best = null; rec.pf = [];
   for (const u of W) { const m = Pose.match(u.p, tg, mv); rec.pf.push([(u.t - b) / r, m.s]); if (u.t > b - .2 * r && u.t < b + .4 * r && (!best || m.s - m.d / 200 > best.m.s - best.m.d / 200)) best = { m, u }; }
-  if (!best) return; rec.s = best.m.s; rec.fx = best.m.s < .92 ? Pose.fixes(best.u.p, tg, mv) : []; const pv = L.track.target(beatT(i - 1)); rec.moved = pv ? 1 - Pose.match(pv, tg, mv).s : 0;
+  if (!best) return; rec.bp = best.u.p; const tu = tr && tr.bp || !tr && (PR.U.filter(u => Math.abs(u.t - beatT(i - 1) - .1 * r) < .3 * r)[0] || {}).p; rec.du = tu ? diChuyen(tu, rec.bp) : rec.dt; rec.s = best.m.s; rec.fx = best.m.s < .92 ? Pose.fixes(best.u.p, tg, mv) : []; const pv = L.track.target(beatT(i - 1)); rec.moved = pv ? 1 - Pose.match(pv, tg, mv).s : 0;
   cell.className = rec.s >= .8 ? "g3" : rec.s >= .6 ? "g2" : "g1"; if (K(beatAt(now())) === c) cell.classList.add("on");
   const f = rec.s < .8 && Pose.digest([rec])[0]; if (PR.st === "run") f ? gy(`Nhịp ${c}: ${low(txt(f.k))}`, "sua") : rec.s >= .8 ? gy(`Nhịp ${c}: đúng rồi`, "ok") : 0;
 }
@@ -336,10 +375,11 @@ function advise(R) {
 }
 function pass() { /* chạy đều 25ms: đặt tiếng đếm, chấm từng nhịp, chuyển đoạn */
   pump(); if (!PR.on && stopAt !== null && !v.paused && now() >= stopAt) { v.pause(); stopAt = null; } if (!PR.on || PR.paused) return; if (PR.next && performance.now() >= PR.next.at) { const f = PR.next.f; PR.next = null; f(); return; }
-  if (PR.st === "cho") { const t = performance.now(); if (CAM.since && t - CAM.since > 1100) { PR.st = "san"; camT(""); runSeg(); } else if (!PR.told && (Eye.ready || Eye.test) && t - PR.t0 > 5000) { PR.told = true; speak(["back"]); } return; }
+  if (PR.st === "cho") { const t = performance.now(); if (t > PR.nhac) { PR.nhac = t + 8000; speak([PR.loiK]); } return; }
   if (PR.st === "ket") { if (v.ended || now() >= v.duration - .12) endSeg(); return; }
   if (PR.st !== "pre" && PR.st !== "run") return; const t = now(), r = v.playbackRate; if (PR.st === "pre" && t >= beatT(PR.b0) - .05) { PR.st = "run"; gy(PR.cam ? "Nhảy theo hình mẫu" : "Nhảy theo hình mẫu và nhịp đếm"); }
-  while (PR.ev < PR.b1 && t >= beatT(PR.ev) + .46 * r) { evalCount(PR.ev); PR.ev++; const k = PH(PR.ev - 1); if (PR.kieu === "lien" && K(PR.ev - 1) === 8 && PR.ev < PR.b1) { const R = closePhrase(k); $("tP").textContent = `Đoạn ${k + 2} trên ${L.ph.length}`; if (PR.cam && !PR.mu) { const [c, m, s] = advise(R); gy(m, c); if (S.gop && c !== "ok") { PR.duck = PR.ev + 3; speak(s); } } } }
+  if (canh() && performance.now() - Math.max(CAM.at, PR.tVao) > 1300) return dungLai(PR.st === "pre" ? PR.k : dangO(), "Dừng lại: không thấy bạn trong khung hình", "back");
+  while (PR.ev < PR.b1 && t >= beatT(PR.ev) + .46 * r) { evalCount(PR.ev); PR.ev++; theoKip(); if (PR.st !== "run" && PR.st !== "pre") return; const k = PH(PR.ev - 1); if (PR.kieu === "lien" && K(PR.ev - 1) === 8 && PR.ev < PR.b1) { const R = closePhrase(k); $("tP").textContent = `Đoạn ${k + 2} trên ${L.ph.length}`; if (PR.cam && !PR.mu) { const [c, m, s] = advise(R); gy(m, c); if (S.gop && c !== "ok") { PR.duck = PR.ev + 3; speak(s); } } } }
   if (PR.ev >= PR.b1 || v.ended) { while (PR.ev < PR.b1) { evalCount(PR.ev); PR.ev++; } endSeg(); }
 }
 const hetBai = () => PR.q[PR.q.length - 1] >= L.ph.length - 1; /* chỉ báo xong bài khi đã tới đoạn cuối của bài */
@@ -350,15 +390,15 @@ function endSeg() {
   const nq = lien ? PR.q.findIndex(k => k >= PR.ke) : PR.qi + 1, end = !again && (nq < 0 || nq >= PR.q.length); let [c, m, s] = PR.cam && !PR.mu ? advise(R) : ["", again ? `Xong lần ${PR.rep} trên ${S.lap}` : "Xong đoạn này", []];
   gy(m, c); const d = speak([...s, again ? "again" : end ? (hetBai() ? "done" : "part") : good ? "next" : null]); later(Math.max(PR.cam && !PR.mu ? 2100 : 900, d * 1000 + 350), () => { if (again) PR.rep++; else if (end) return result(); else { PR.qi = nq; PR.rep = 1; } runSeg(); });
 }
-function jump(d) { if (!$("kq").hidden || PR.st === "mo" || PR.st === "cho") return; let i = PR.qi; if (PR.kieu === "lien" && PR.st === "run") i = Math.max(i, PR.q.indexOf(PH(beatAt(now())))); const n = i + d; if (n >= PR.q.length) return result(); PR.qi = Math.max(0, n); PR.rep = 1; unpause(); PR.next = null; runSeg(); }
+function jump(d) { if (!$("kq").hidden || PR.st === "mo" || PR.st === "tai") return; let i = PR.qi; if (PR.kieu === "lien" && PR.st === "run") i = Math.max(i, PR.q.indexOf(PH(beatAt(now())))); const n = i + d; if (n >= PR.q.length) return result(); PR.qi = Math.max(0, n); PR.rep = 1; unpause(); PR.next = null; runSeg(); }
 function unpause() { PR.paused = false; $("tG").textContent = "Tạm dừng"; }
-function pause(on) { if (!PR.on || PR.paused === on || !["pre", "run", "nghi", "dem", "ket"].includes(PR.st)) return; if (on) { PR.paused = true; PR.left = PR.next ? PR.next.at - performance.now() : 0; v.pause(); $("tG").textContent = "Tập tiếp"; } else { unpause(); if (PR.next) PR.next.at = performance.now() + PR.left; if (PR.st === "pre" || PR.st === "run" || PR.st === "ket") { audio(); v.play().catch(() => {}); } } }
+function pause(on) { if (!PR.on || PR.paused === on || !["pre", "run", "nghi", "dem", "ket", "cho"].includes(PR.st)) return; if (on) { PR.paused = true; PR.left = PR.next ? PR.next.at - performance.now() : 0; v.pause(); $("tG").textContent = "Tập tiếp"; } else { unpause(); if (PR.next) PR.next.at = performance.now() + PR.left; if ((PR.st === "pre" || PR.st === "run") && PR.cam && !PR.mu) { const i = PR.q.indexOf(PR.st === "pre" ? PR.k : dangO()); if (i >= 0) PR.qi = i; audio(); runSeg(); } else if (PR.st === "cho") { PR.t0 = performance.now(); PR.giu = 0; } else if (PR.st === "pre" || PR.st === "run" || PR.st === "ket") { audio(); v.play().catch(() => {}); } } }
 $("tG").onclick = () => { if (PR.st === "cham") { $("tG").textContent = "Tạm dừng"; audio(); go(); } else pause(!PR.paused); }; $("tL").onclick = () => jump(-1); $("tN").onclick = () => jump(1); $("tX").onclick = stopPractice;
-function stopPractice() { PR.on = false; PR.st = ""; PR.next = null; PR.b0 = PR.b1 = null; PR.duck = 0; v.pause(); try { v.volume = 1; } catch (e) {} camOff(); try { lock && lock.release(); } catch (e) {} lock = null; $("home").append($("stage")); $("tap").hidden = true; document.body.classList.remove("dangtap"); dirty = true; board(); scrollTo(0, PR.y || 0); }
+function stopPractice() { PR.on = false; PR.st = ""; PR.next = null; PR.b0 = PR.b1 = null; PR.duck = 0; $("cam").classList.remove("cho", "du"); camT(""); v.pause(); try { v.volume = 1; } catch (e) {} camOff(); try { lock && lock.release(); } catch (e) {} lock = null; $("home").append($("stage")); $("tap").hidden = true; document.body.classList.remove("dangtap"); dirty = true; board(); scrollTo(0, PR.y || 0); }
 function result() {
-  v.pause(); camOff(); PR.st = "kq"; const ks = Object.keys(PR.log).map(Number).sort((a, b) => a - b), last = ks.map(k => PR.log[k].filter(r => r.s !== null).pop()).filter(Boolean), all = last.length ? last.reduce((s, r) => s + r.s, 0) / last.length : null, q = $("kq");
-  const m = {}; for (const r of last) for (const f of r.fx) { const z = m[f.k] = m[f.k] || { k: f.k, v: 0, d: [] }; z.v += f.v; z.d.push(`đoạn ${r.k + 1} nhịp ${f.at.sort((a, b) => a - b).join(", ")}`); } const top = Object.values(m).sort((a, b) => b.v - a.v).filter(f => f.v > .5).slice(0, 4), tm = [[late, "Vào chậm hơn nhạc"], [early, "Vào sớm hơn nhạc"]].map(([f, n]) => [n, last.filter(f).map(r => r.k + 1)]).filter(z => z[1].length), weak = last.length ? last.reduce((a, b) => b.s < a.s ? b : a) : null;
-  q.innerHTML = `<div class="w"><h2>${ks.length && ks[ks.length - 1] < L.ph.length - 1 ? `Xong tới đoạn ${ks[ks.length - 1] + 1} trên ${L.ph.length}` + (all === null ? "" : ", khớp " + pct(all)) : all === null ? "Xong cả bài" : all > .85 ? "Rất khớp với bài mẫu, " + pct(all) : all > .7 ? "Khá khớp với bài mẫu, " + pct(all) : "Khớp " + pct(all) + " với bài mẫu"}</h2>${last.length ? `<div class="cot">${last.map(r => `<div class="${r.s < .7 ? "y" : ""}">Đoạn ${r.k + 1}<b><i style="width:${pct(r.s)}"></i></b><span>${pct(r.s)}</span></div>`).join("")}</div>` : `<p>${PR.cam ? "Camera chưa thấy rõ bạn nên chưa chấm được. Lần sau lùi xa để thấy cả đầu và bàn chân." : "Bật camera ở lần tập sau để app chấm và góp ý động tác."}</p>`}${top.length + tm.length ? `<h3 style="font-size:24px">Cần chỉnh</h3><ol>${tm.map(z => `<li>${z[0]}: đoạn ${z[1].join(", ")}</li>`).join("")}${top.map(f => `<li>${esc(txt(f.k))}: ${f.d.join("; ")}</li>`).join("")}</ol>` : ""}<div class="dk" id="kqB"></div></div>`;
+  v.pause(); camOff(); $("cam").classList.remove("cho", "du"); camT(""); PR.st = "kq"; const ks = Object.keys(PR.log).map(Number).sort((a, b) => a - b), last = ks.map(k => PR.log[k].filter(r => r.s !== null).pop()).filter(Boolean), all = last.length ? last.reduce((s, r) => s + r.s, 0) / last.length : null, q = $("kq");
+  const m = {}; for (const r of last) for (const f of r.fx) { const z = m[f.k] = m[f.k] || { k: f.k, v: 0, d: [] }; z.v += f.v; z.d.push(`đoạn ${r.k + 1} nhịp ${f.at.sort((a, b) => a - b).join(", ")}`); } const top = Object.values(m).sort((a, b) => b.v - a.v).filter(f => f.v > .5).slice(0, 4), tm = [[late, "Vào chậm hơn nhạc"], [early, "Vào sớm hơn nhạc"]].map(([f, n]) => [n, last.filter(f).map(r => r.k + 1)]).filter(z => z[1].length), ng = Object.entries(PR.ngat), weak = last.length ? last.reduce((a, b) => b.s < a.s ? b : a) : null;
+  q.innerHTML = `<div class="w"><h2>${ks.length && ks[ks.length - 1] < L.ph.length - 1 ? `Xong tới đoạn ${ks[ks.length - 1] + 1} trên ${L.ph.length}` + (all === null ? "" : ", khớp " + pct(all)) : all === null ? "Xong cả bài" : all > .85 ? "Rất khớp với bài mẫu, " + pct(all) : all > .7 ? "Khá khớp với bài mẫu, " + pct(all) : "Khớp " + pct(all) + " với bài mẫu"}</h2>${last.length ? `<div class="cot">${last.map(r => `<div class="${r.s < .7 ? "y" : ""}">Đoạn ${r.k + 1}<b><i style="width:${pct(r.s)}"></i></b><span>${pct(r.s)}</span></div>`).join("")}</div>` : `<p>${PR.cam ? "Camera chưa thấy rõ bạn nên chưa chấm được. Lần sau lùi xa để thấy cả đầu và bàn chân." : "Bật camera ở lần tập sau để app chấm và góp ý động tác."}</p>`}${top.length + tm.length + ng.length ? `<h3 style="font-size:24px">Cần chỉnh</h3><ol>${ng.length ? `<li>Phải dừng giữa chừng: ${ng.map(([k, n]) => `đoạn ${+k + 1} (${n} lần)`).join(", ")}</li>` : ""}${tm.map(z => `<li>${z[0]}: đoạn ${z[1].join(", ")}</li>`).join("")}${top.map(f => `<li>${esc(txt(f.k))}: ${f.d.join("; ")}</li>`).join("")}</ol>` : ""}<div class="dk" id="kqB"></div></div>`;
   const add = (t, c, f) => { const b = document.createElement("button"); b.textContent = t; b.className = c; b.onclick = f; $("kqB").append(b); };
   const cuoi = ks.length ? ks[ks.length - 1] : -1, tiep = cuoi + 1 < L.ph.length && ks.length, o = PR.o, kd = PR.kieu; if (tiep) add(`Tập tiếp đoạn ${cuoi + 2}`, "vang", () => { const c = PR.cam; stopPractice(); practice(c, { kieu: kd, q: tuDoan(cuoi + 1) }); });
   if (weak && weak.s < .85) { const sp = S.sp > .75 ? .75 : .5; add(`Tập lại đoạn ${weak.k + 1}, tốc độ ${pct(sp)}`, tiep ? "" : "vang", () => { const c = PR.cam; stopPractice(); setSpeed(sp); practice(c, { kieu: "doan", q: [weak.k] }); }); } add("Tập lại từ đầu", tiep || weak && weak.s < .85 ? "" : "vang", () => { const c = PR.cam; stopPractice(); practice(c, o); }); add("Về bài mẫu", "", stopPractice); q.hidden = false; q.scrollTop = 0;
@@ -368,5 +408,5 @@ addEventListener("keydown", e => { if (!PR.on) return; if (e.key === "Escape") s
 
 addEventListener("pointerdown", () => { if (!KHUNG) Eye.load().catch(() => {}); }, { once: true });
 syncSegs(); openLesson(demoL()); loadList(); setInterval(pass, 25); requestAnimationFrame(frame);
-window.TapMua = { PR, CAM, S, get L() { return L; }, get Q() { return Q; }, now, A, beatT };
+window.TapMua = { dungLai, PR, CAM, S, get L() { return L; }, get Q() { return Q; }, now, A, beatT };
 }
