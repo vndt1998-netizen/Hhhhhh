@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id), { Track, X, Y, V } = Pose;
 const url = p => new URL(p, document.baseURI).href;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-const S = Object.assign({ sp: 1, kieu: "doan", lap: 2, dem: "voice", gop: 1, bo: "chia", xuong: true }, store.get("mua-set", {}));
+const S = Object.assign({ sp: 1, kieu: "doan", lap: 2, dem: "voice", gop: 1, bo: "chia", xuong: true, nhe: 0 }, store.get("mua-set", {}));
 const save = () => store.set("mua-set", S);
 const pct = v => Math.round(v * 100) + "%", wait = ms => new Promise(r => setTimeout(r, ms));
 const v = $("v"), vc = $("vc"), cv = $("cv"), cc = $("cc");
@@ -17,6 +17,10 @@ const DB = {
   all() { return this.run("readonly", s => s.getAll()).catch(() => []); },
   put(x) { return this.run("readwrite", s => s.put(x)); }, del(id) { return this.run("readwrite", s => s.delete(id)); }
 };
+
+/* điểm và phần chỉnh nhịp để riêng, vì ghi lại cả video sau mỗi đoạn làm máy khựng */
+const SUA = store.get("mua-sua", {});
+function keepLesson() { if (L.id === "demo") return store.set("mua-demo", L.best || {}); SUA[L.id] = { beat: L.beat, nudge: L.nudge || 0, flip: !!L.flip, best: L.best || {} }; store.set("mua-sua", SUA); }
 
 /* ===== Âm thanh: giọng đếm và góp ý đặt đúng giờ bằng Web Audio ===== */
 const A = { ac: null, buf: null, idx: null, off: 0, out: null };
@@ -60,7 +64,7 @@ function openLesson(l, keep) {
   v.pause(); if (L && L.url && !keep) URL.revokeObjectURL(L.url);
   L = l; if (!keep) { if (l.blob) { L.url = URL.createObjectURL(l.blob); v.src = L.url; } else demoBlob.then(b => { if (L !== l) return; v.src = b ? (L.url = URL.createObjectURL(b)) : url("demo.mp3"); v.load(); }); }
   prep(); $("stage").classList.toggle("nom", l.kind !== "video"); $("stage").classList.toggle("lat", !!l.flip);
-  $("ten").textContent = l.name; $("tt").textContent = l.beat ? `${Math.round(l.beat.bpm)} nhịp mỗi phút, ${L.ph.length} đoạn 8 nhịp` : "Chưa có nhịp, hãy gõ theo nhạc ở mục Chỉnh nhịp đếm";
+  $("ten").textContent = l.name; $("xoa").hidden = l.id === "demo"; dirty = true; $("tt").textContent = l.beat ? `${Math.round(l.beat.bpm)} nhịp mỗi phút, ${L.ph.length} đoạn 8 nhịp` : "Chưa có nhịp, hãy gõ theo nhạc ở mục Chỉnh nhịp đếm";
   $("lat").setAttribute("aria-pressed", !!l.flip); $("xuong").hidden = l.kind !== "video"; setSpeed(S.sp); board(); drawList();
   const f = [...L.sel].sort((a, b) => a - b)[0]; if (l.beat && f !== undefined && !keep) seek(beatT(B0(f))); shown = null;
 }
@@ -82,9 +86,11 @@ function resetSched(t) { if (L && L.beat) nextI = beatAt(t - .04) + 1; }
 function pump() { if (!L || !L.beat || v.paused || v.seeking || !A.ac) return; const t = now(), r = v.playbackRate; if (beatT(nextI) - t > 3 || t - beatT(nextI) > 1) resetSched(t); while (nextI < L.beat.beats.length && beatT(nextI) - t < .15 * r) { const d = (beatT(nextI) - t) / r; if (d > -.07 && !(PR.on && nextI >= PR.b1)) sayCount(K(nextI), A.ac.currentTime + Math.max(0, d), nextI < PR.duck); nextI++; } }
 
 /* ===== Vẽ ===== */
-function fit(c) { const w = c.clientWidth, h = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); return [x, w, h]; }
+let Q = 0, dirty = true; /* mức nhẹ máy: 0 đầy đủ, 1 nhẹ, 2 nhẹ nhất */
+const boxes = new Map(), ro = new ResizeObserver(es => { for (const e of es) boxes.set(e.target, [e.contentRect.width, e.contentRect.height]); dirty = true; });
+function fit(c) { if (!boxes.has(c)) { boxes.set(c, [c.clientWidth, c.clientHeight]); ro.observe(c); } const [w, h] = boxes.get(c), d = Math.min(PR.on ? [1.5, 1.25, 1][Q] : 2, devicePixelRatio || 1), W = Math.round(w * d), H = Math.round(h * d); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); return [x, w, h]; }
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-let COL = {}; function colors() { const e = document.createElement("i"); document.body.append(e); const g = c => { e.style.color = c; return getComputedStyle(e).color; }; COL = { ink: g("light-dark(#360a1e,#ffe9f0)"), left: g("light-dark(#d6245f,#ff7fa8)"), san: g("light-dark(#f98bad,#4a0d27)") }; e.remove(); }
+let COL = {}; function colors() { const e = document.createElement("i"); document.body.append(e); const g = c => { e.style.color = c; return getComputedStyle(e).color; }; COL = { ink: g("light-dark(#360a1e,#ffe9f0)"), left: g("light-dark(#d6245f,#ff7fa8)"), san: g("light-dark(#f98bad,#4a0d27)") }; e.remove(); dirty = true; }
 colors(); new MutationObserver(colors).observe(document.documentElement, { attributes: true }); matchMedia("(prefers-color-scheme:dark)").addEventListener("change", colors);
 const BONE = [[1, 2], [1, 3], [3, 5], [2, 4], [4, 6], [1, 7], [2, 8], [7, 8], [7, 9], [9, 11], [8, 10], [10, 12]], PART = ["body", "armL", "armL", "armR", "armR", "body", "body", "body", "legL", "legL", "legR", "legR"];
 function bones(x, p, map, w, col) { x.lineCap = "round"; x.lineWidth = w; BONE.forEach(([a, b], i) => { if (V(p, a) < .35 || V(p, b) < .35) return; const A = map([X(p, a), Y(p, a)]), B = map([X(p, b), Y(p, b)]); x.strokeStyle = typeof col === "function" ? col(PART[i]) : col; x.beginPath(); x.moveTo(...A); x.lineTo(...B); x.stroke(); }); x.fillStyle = "#fff"; for (let i = 0; i < 13; i++) if (V(p, i) > .35) { const q = map([X(p, i), Y(p, i)]); x.beginPath(); x.arc(q[0], q[1], w * .75, 0, 7); x.fill(); } }
@@ -106,7 +112,15 @@ function count(t) {
   $("so").textContent = n || "-"; const d = p && p.po[n - 1]; $("ta").textContent = p ? `Đoạn ${k + 1}, nhịp ${n}. ` + (L.kind === "audio" ? "" : Pose.describe(d)) : "Nhạc dạo";
   document.querySelectorAll(".hinh .on").forEach(e => e.classList.remove("on")); const b = document.querySelector(`.hinh [data-i="${i}"]`); if (b) b.classList.add("on");
 }
-function frame() { const t = now(); if (!document.hidden) { drawStage(t); count(t); if (PR.on && CAM.on) drawCam(t); } requestAnimationFrame(frame); }
+/* chỉ vẽ khi có gì đổi, lúc tập tối đa 30 hình mỗi giây; video và camera tự chạy mượt ở lớp riêng */
+let lastT = -1, lastD = 0, lastP = null, ticks = 0, tickAt = 0, slowN = 0;
+function frame(ts) {
+  requestAnimationFrame(frame); if (document.hidden) { tickAt = 0; return; } const t = now(); count(t);
+  if (PR.on) gauge(ts); if (ts - lastD < (PR.on ? 31 : 15)) return; const moved = t !== lastT || dirty, cam = PR.on && CAM.on;
+  if (moved) drawStage(t); if (cam && (moved || CAM.p !== lastP)) drawCam(t); if (moved || cam) lastD = ts; lastT = t; lastP = CAM.p; dirty = false;
+}
+/* đo độ mượt thật trên máy đang dùng, chậm thì tự bớt việc */
+function gauge(ts) { if (!tickAt) { tickAt = ts; ticks = 0; return; } ticks++; if (ts - tickAt < 1000) return; const f = ticks * 1000 / (ts - tickAt); tickAt = ts; ticks = 0; PR.fps = f; slowN = f < 25 ? slowN + 1 : 0; if (slowN >= 3 && Q < 2 && (PR.st === "run" || PR.st === "pre")) { Q++; slowN = 0; dirty = true; } }
 
 /* ===== Bảng các đoạn ===== */
 function board() {
@@ -122,15 +136,14 @@ $("bang").addEventListener("click", e => { const b = e.target.closest("button");
 const playTxt = () => { $("play").textContent = v.paused ? "Phát mẫu" : "Dừng"; };
 v.addEventListener("play", playTxt); v.addEventListener("pause", playTxt); v.addEventListener("ended", playTxt);
 $("play").onclick = async () => { if (!v.paused) return v.pause(); if (v.ended || v.currentTime > (v.duration || 1e9) - .3) seek(0); const p = v.play(); audio(); try { await p; } catch (e) { toast("Trình duyệt chưa phát được bài này. Bấm lại lần nữa giúp mình."); } resetSched(v.currentTime); };
-const segs = { sp: b => setSpeed(+b), tSp: b => setSpeed(+b), kieu: b => { S.kieu = b; }, lap: b => { S.lap = +b; }, dem: b => { S.dem = b; }, gop: b => { S.gop = +b; } };
-function syncSegs() { press("kieu", S.kieu); press("lap", S.lap); press("dem", S.dem); press("gop", S.gop); $("hLap").hidden = S.kieu !== "doan"; $("xuong").setAttribute("aria-pressed", S.xuong); }
+const segs = { sp: b => setSpeed(+b), tSp: b => setSpeed(+b), kieu: b => { S.kieu = b; }, lap: b => { S.lap = +b; }, dem: b => { S.dem = b; }, gop: b => { S.gop = +b; }, nhe: b => { S.nhe = +b; } };
+function syncSegs() { press("kieu", S.kieu); press("lap", S.lap); press("dem", S.dem); press("gop", S.gop); press("nhe", S.nhe); $("hLap").hidden = S.kieu !== "doan"; $("xuong").setAttribute("aria-pressed", S.xuong); }
 for (const id in segs) $(id).addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; segs[id](b.dataset.v); save(); syncSegs(); });
 $("lat").onclick = () => { L.flip = !L.flip; keepLesson(); openLesson(L, true); };
 $("xuong").onclick = () => { S.xuong = !S.xuong; save(); syncSegs(); };
 $("tapcam").onclick = () => practice(true); $("khongcam").onclick = () => practice(false);
 
 /* ===== Chỉnh nhịp ===== */
-function keepLesson() { if (L.id === "demo") return; const { track, ph, url: _, sel, ...d } = L; DB.put(d).catch(() => {}); }
 function beatEdit(f, msg) { if (!L.beat) return toast("Bài này chưa có nhịp. Bấm Gõ theo nhạc trước nhé."); f(L.beat); L.beat.one = ((L.beat.one % 8) + 8) % 8; L.best = {}; keepLesson(); openLesson(L, true); toast(msg, 2600); }
 $("n1").onclick = () => { const t = now(); beatEdit(b => { const i = beatAt(t); b.one = Math.max(0, t - beatT(i) > beatT(i + 1) - t ? i + 1 : i); }, "Đã đặt nhịp 1 tại đây"); };
 $("nl").onclick = () => beatEdit(b => b.one--, "Đã lùi 1 nhịp"); $("nt").onclick = () => beatEdit(b => b.one++, "Đã tới 1 nhịp");
@@ -139,23 +152,6 @@ $("nd2").onclick = () => beatEdit(b => { if (b.bpm < 60) return; const o = b.one
 const nud = d => () => beatEdit(() => { L.nudge = (L.nudge || 0) + d; }, `Đếm lệch so với nhạc: ${Math.round((L.nudge || 0) * 1000 + d * 1000)} phần nghìn giây`); $("ns").onclick = nud(-.03); $("nm").onclick = nud(.03);
 let taps = [], tapT; 
 $("go").addEventListener("pointerdown", async () => { if (v.paused) { taps = []; audio(); try { await v.play(); } catch (e) {} $("goTxt").textContent = "Nhạc đang phát. Gõ đúng nhịp 1 rồi đều tay theo nhạc."; return; } taps.push(now() - .02); clearTimeout(tapT); $("goTxt").textContent = `Đã gõ ${taps.length} lần` + (taps.length < 8 ? "" : ", dừng gõ để áp dụng"); tapT = setTimeout(() => { const b = taps.length >= 8 && Beat.fromTaps(taps, v.duration || L.dur); taps = []; if (!b) { $("goTxt").textContent = "Chưa đủ 8 lần đều tay. Thử lại nhé."; return; } L.beat = b; L.nudge = 0; L.sel = null; L.best = {}; keepLesson(); openLesson(L, true); $("goTxt").textContent = `Đã đặt nhịp: ${Math.round(b.bpm)} nhịp mỗi phút.`; }, 1600); });
-
-/* ===== Mô hình nhận dáng người ===== */
-const M = { lm: null, p: null, ts: 0 };
-async function pull(p, cb) { const r = await fetch(url(p)); if (!r.ok) throw new Error("tải " + p + " lỗi " + r.status); if (!r.body) { const b = await r.arrayBuffer(); cb(b.byteLength); return new Uint8Array(b); } const rd = r.body.getReader(), a = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; a.push(value); n += value.length; cb(n); } const o = new Uint8Array(n); let i = 0; for (const c of a) { o.set(c, i); i += c.length; } return o; }
-function model(cb = () => {}) {
-  M.cb = cb; if (M.lm) return Promise.resolve(M.lm);
-  return M.p = M.p || (async () => {
-    const got = [0, 0], up = i => n => { got[i] = n; M.cb((got[0] + got[1]) / 17128041); };
-    const [, js, m] = await Promise.all([pull("mp/vision_wasm_internal.wasm", up(0)), pull("mp/pose_model.json", up(1)), import(url("mp/vision_bundle.mjs"))]);
-    /* tệp mô hình pose_landmarker_lite.task của MediaPipe, ghi dạng base64 để máy chủ nào cũng gửi được */
-    const part = JSON.parse(new TextDecoder().decode(js)).map(b => Uint8Array.from(atob(b), c => c.charCodeAt(0))), task = new Uint8Array(part.reduce((n, a) => n + a.length, 0)); part.reduce((o, a) => (task.set(a, o), o + a.length), 0);
-    const fs = { wasmLoaderPath: url("mp/vision_wasm_internal.js"), wasmBinaryPath: url("mp/vision_wasm_internal.wasm") }, o = d => ({ baseOptions: { modelAssetBuffer: task.slice(), delegate: d }, runningMode: "VIDEO", numPoses: 1 });
-    try { M.lm = await m.PoseLandmarker.createFromOptions(fs, o("GPU")); } catch (e) { M.lm = await m.PoseLandmarker.createFromOptions(fs, o("CPU")); }
-    return M.lm;
-  })().catch(e => { M.p = null; throw e; });
-}
-function detect(el) { const lm = M.lm; let t = performance.now(); if (t <= M.ts) t = M.ts + 1; M.ts = t; const r = lm.detectForVideo(el, t); const q = r.landmarks && r.landmarks[0]; return q ? Pose.fromMP(q, el.videoWidth / el.videoHeight) : null; }
 
 /* ===== Phân tích bài mẫu mới ===== */
 const PT = { stop: false, skip: false };
@@ -169,7 +165,7 @@ async function addFile(f) {
   v.pause(); audio(); PT.stop = PT.skip = false; $("pt").hidden = false; $("ptS").hidden = true; const pv = $("pv"), u = URL.createObjectURL(f); ptSay("Đang mở bài mẫu", f.name, .02);
   try {
     const rdy = ev(pv, "loadedmetadata", 25000); pv.src = u; pv.load(); try { await rdy; } catch (e) { throw new Error("Trình duyệt không mở được tệp này. Hãy thử lưu video thành MP4 rồi chọn lại."); }
-    const vid = pv.videoWidth > 0, dur = pv.duration; if (dur > 600) throw new Error("Bài dài quá 10 phút. Hãy cắt ngắn đoạn muốn tập rồi chọn lại.");
+    const vid = pv.videoWidth > 0, dur = pv.duration, pv0 = pv.videoWidth * pv.videoHeight; if (dur > 600) throw new Error("Bài dài quá 10 phút. Hãy cắt ngắn đoạn muốn tập rồi chọn lại.");
     ptSay("Đang nghe nhạc", "Tìm nhịp và nhịp 1 của mỗi câu", .06); await wait(60); let beat = null;
     try { const [x, sr] = await mono(f); await wait(20); beat = Beat.analyze(x, sr); } catch (e) {}
     if (PT.stop) return;
@@ -177,22 +173,22 @@ async function addFile(f) {
     if (vid) { $("ptS").hidden = false; const bt = beat ? `Đã tìm được nhịp: ${Math.round(beat.bpm)} nhịp mỗi phút. ` : "Chưa nghe ra nhịp, lát nữa bạn gõ nhịp bằng tay. "; try { await posePass(pv, dur, T, F, bt); } catch (e) { if (!PT.skip && !PT.stop) toast("Không nhận được dáng người trong bài này (" + (e.message || e) + "). Bài vẫn dùng được để đếm nhịp."); } }
     if (PT.stop) return;
     const Ts = Float32Array.from(T), Fr = Pose.smooth(Ts, Float32Array.from(F)), l = { id: "b" + Date.now(), name: f.name.replace(/\.[^.]+$/, "").slice(0, 60) || "Bài mới", kind: vid ? "video" : "audio", blob: f, asp: vid ? pv.videoWidth / pv.videoHeight : 1, T: Ts, F: Fr, beat, dur, best: {}, flip: false, at: Date.now() };
-    openLesson(l); const { track, ph, url: _, sel, ...d } = L; DB.put(d).then(drawList).catch(() => toast("Máy không đủ chỗ lưu bài này. Bạn vẫn tập được, nhưng lần sau phải chọn lại video."));
-    if (!beat) toast("Chưa nghe ra nhịp. Kéo xuống mục Chỉnh nhịp đếm, bấm Gõ theo nhạc.", 9000); else if (vid && T.length < dur * 2) toast("Máy thấy người mẫu khá ít. Nên dùng video thấy trọn người, quay cố định.", 8000);
+    lessons.unshift(l); openLesson(l); const { track, ph, url: _, sel, ...d } = L; DB.put(d).catch(() => toast("Máy không đủ chỗ lưu bài này. Bạn vẫn tập được, nhưng lần sau phải chọn lại video."));
+    if (!beat) toast("Chưa nghe ra nhịp. Kéo xuống mục Chỉnh nhịp đếm, bấm Gõ theo nhạc.", 9000); else if (vid && pv0 > 2.5e6) toast("Video này rất nét nên nặng máy. Nếu thấy giật, hãy dùng bản 720p.", 8000); else if (vid && T.length < dur * 2) toast("Máy thấy người mẫu khá ít. Nên dùng video thấy trọn người, quay cố định.", 8000);
     scrollTo({ top: 0 });
   } catch (e) { toast(e.message || String(e), 9000); }
   finally { $("pt").hidden = true; pv.pause(); pv.removeAttribute("src"); pv.load(); URL.revokeObjectURL(u); }
 }
 async function posePass(pv, dur, T, F, note) {
-  ptSay("Đang chuẩn bị nhìn động tác", note + "Lần đầu cần tải khoảng 17 MB.", .1); await model(p => ptSay(null, undefined, .1 + p * .1)); if (PT.stop || PT.skip) return;
+  ptSay("Đang chuẩn bị nhìn động tác", note + "Lần đầu cần tải khoảng 17 MB.", .1); await Eye.load(p => ptSay(null, undefined, .1 + p * .1)); if (PT.stop || PT.skip) return;
   pv.muted = true; pv.playbackRate = 1; pv.currentTime = 0; await pv.play(); pv.pause(); pv.currentTime = 0; try { if (pv.seeking) await ev(pv, "seeked", 3000); } catch (e) {}
-  detect(pv); await wait(30); let q = performance.now(); for (let i = 0; i < 3; i++) detect(pv); const cost = (performance.now() - q) / 3 + 6; /* lần đầu máy phải khởi động, đo xong mới cho chạy */
-  pv.playbackRate = cost < 24 ? 2 : cost < 36 ? 1.5 : cost < 75 ? 1 : cost < 150 ? .5 : .25; ptSay("Đang xem động tác", note + "Giữ màn hình mở cho tới khi xong.", .2); await pv.play();
+const q = performance.now(); for (let i = 0; i < 3; i++) await Eye.look(pv); const cost = (performance.now() - q) / 3, big = pv.videoWidth * pv.videoHeight > 2.5e6;
+  pv.playbackRate = cost < 30 && !big ? 2 : cost < 42 && !big ? 1.5 : cost < 75 ? 1 : cost < 150 ? .5 : .25; ptSay("Đang xem động tác", note + "Giữ màn hình mở cho tới khi xong.", .2); await pv.play();
   let last = -1, seen = performance.now();
   while (!PT.stop && !PT.skip && !pv.ended) {
     const t = pv.currentTime;
     if (t !== last && pv.readyState >= 2) {
-      last = t; seen = performance.now(); const p = detect(pv), [x, w, h] = fit($("pc"));
+      last = t; seen = performance.now(); const p = await Eye.look(pv); if (PT.stop) break; const [x, w, h] = fit($("pc"));
       if (p) { T.push(t); for (const q of p) F.push(q); const a = pv.videoWidth / pv.videoHeight, k = Math.min(w / a, h); bones(x, p, q => [w / 2 + (q[0] - a / 2) * k, h / 2 + (q[1] - .5) * k], 5, "#ffd23f"); }
       ptSay(null, undefined, .2 + .8 * t / dur);
       if (t >= dur - .04) break;
@@ -206,20 +202,23 @@ async function posePass(pv, dur, T, F, note) {
 let lessons = [];
 const demoBlob = fetch(url("demo.mp3")).then(r => r.blob()).catch(() => null);
 const demoL = () => { const d = Demo.demo(); return { id: "demo", name: "Bài thử làm quen", kind: "demo", T: d.T, F: d.F, asp: 1, beat: d.beat, best: store.get("mua-demo", {}), flip: false, sel: new Set([1, 2]) }; };
-async function drawList() {
-  lessons = (await DB.all() || []).sort((a, b) => b.at - a.at); const row = (id, n, b) => `<div class="bai"><button data-o="${id}" aria-current="${L && L.id === id}">${esc(n)}<span>${b ? Math.round(b.bpm) + " nhịp mỗi phút" : "chưa có nhịp"}</span></button>${id === "demo" ? "" : `<button data-x="${id}">Xóa</button>`}</div>`;
-  $("ds").innerHTML = lessons.map(l => row(l.id, l.name, l.beat)).join("") + row("demo", "Bài thử làm quen (có sẵn)", { bpm: 96 });
+const loadList = () => DB.all().then(a => { lessons = (a || []).sort((x, y) => y.at - x.at).map(l => Object.assign(l, SUA[l.id])); drawList(); });
+function drawList() {
+  const it = (id, n, b) => `<button data-o="${id}" aria-current="${!!L && L.id === id}"><b>${esc(n)}</b><span>${b ? Math.round(b.bpm) + " nhịp mỗi phút" : "chưa có nhịp"}</span></button>`;
+  $("ds").innerHTML = lessons.map(l => it(l.id, l.name, l.beat)).join("") + it("demo", "Bài thử làm quen", { bpm: 96 });
+  const c = $("ds").querySelector("[aria-current=true]"); if (c) $("ds").scrollLeft = c.offsetLeft - $("ds").offsetLeft - 16;
 }
-$("ds").addEventListener("click", async e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.o) { const l = b.dataset.o === "demo" ? demoL() : lessons.find(z => z.id === b.dataset.o); if (l) { openLesson(l); scrollTo({ top: 0, behavior: "smooth" }); } } else if (b.dataset.x) { if (b.dataset.ok) { await DB.del(b.dataset.x); if (L.id === b.dataset.x) openLesson(demoL()); else drawList(); } else { b.dataset.ok = 1; b.textContent = "Bấm lần nữa để xóa"; setTimeout(() => { if (b.isConnected) { delete b.dataset.ok; b.textContent = "Xóa"; } }, 3000); } } });
+$("ds").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || L.id === b.dataset.o) return; const l = b.dataset.o === "demo" ? demoL() : lessons.find(z => z.id === b.dataset.o); if (l) openLesson(l); });
+let xoaT; $("xoa").onclick = async () => { const b = $("xoa"), id = L.id; clearTimeout(xoaT); if (b.dataset.ok !== id) { b.dataset.ok = id; b.textContent = "Bấm lần nữa để xóa"; xoaT = setTimeout(() => { b.dataset.ok = ""; b.textContent = "Xóa bài này"; }, 3500); return; } b.dataset.ok = ""; b.textContent = "Xóa bài này"; await DB.del(id); delete SUA[id]; store.set("mua-sua", SUA); lessons = lessons.filter(l => l.id !== id); openLesson(demoL()); };
 
 /* ===== Camera ===== */
 const CAM = { on: false, stream: null, p: null, at: 0, parts: {}, asp: 1, cost: 40 };
 async function camOn() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error("Trình duyệt này không mở được camera."), { name: "NoCam" });
-  CAM.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } }, audio: false });
+  CAM.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: S.nhe ? 480 : 640 }, height: { ideal: S.nhe ? 360 : 480 }, frameRate: { ideal: 24, max: 30 } }, audio: false });
   cv.srcObject = CAM.stream; await cv.play();
 }
-function camOff() { CAM.on = false; CAM.p = null; clearTimeout(CAM.tm); if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop()); CAM.stream = null; cv.srcObject = null; }
+function camOff() { CAM.on = false; CAM.p = null; CAM.id = (CAM.id || 0) + 1; if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop()); CAM.stream = null; cv.srcObject = null; }
 function camErr(e) {
   const n = e && e.name, fr = window.self !== window.top, ios = /iPhone|iPad/.test(navigator.userAgent);
   if (n === "NotFoundError") return "Máy này không có camera.";
@@ -227,26 +226,28 @@ function camErr(e) {
   if (n === "NotAllowedError" || n === "NoCam") return fr ? "Camera chưa được phép. Nếu vừa bấm Cho phép, hãy thử lại. Nếu đang mở trong app Claude trên điện thoại thì camera không dùng được, hãy mở trang này bằng Safari." : ios ? "Safari đang chặn camera. Bấm biểu tượng bên trái thanh địa chỉ, vào Cài đặt trang web, Camera, chọn Cho phép rồi tải lại trang." : "Trình duyệt đang chặn camera. Bấm biểu tượng cạnh địa chỉ web, cho phép Camera rồi tải lại trang.";
   return "Chưa mở được phần camera (" + (e && e.message || e) + ").";
 }
-function camLoop() {
-  if (!CAM.on) return; const t0 = performance.now();
-  if (cv.paused) cv.play().catch(() => {});
-  if (cv.readyState >= 2 && !document.hidden) try { onUser(detect(cv)); } catch (e) {}
-  CAM.cost = CAM.cost * .9 + (performance.now() - t0) * .1; CAM.tm = setTimeout(camLoop, Math.max(12, Math.min(140, CAM.cost * .9)));
+async function camLoop() {
+  const id = CAM.id = (CAM.id || 0) + 1;
+  while (CAM.on && id === CAM.id) {
+    const t0 = performance.now(), idle = PR.paused || PR.st === "nghi" || PR.st === "cham" || document.hidden; if (cv.paused) cv.play().catch(() => {});
+    if (!idle && cv.readyState >= 2) { const s = now(); let q = null; try { q = await Eye.look(cv); } catch (e) {} if (!CAM.on || id !== CAM.id) return; onUser(q, s); }
+    const used = performance.now() - t0, gap = idle ? 200 : Math.max([66, 95, 130][Q], Eye.where === "trang" ? Eye.ms * 2.6 : Eye.ms * 1.3); await wait(Math.max(12, gap - used));
+  }
 }
-function onUser(q) {
-  const t = performance.now(); CAM.asp = cv.videoWidth / cv.videoHeight || 1; if (!q) { if (t - CAM.at > 500) CAM.p = null; return; }
+function onUser(q, at) {
+  const t = performance.now(); CAM.asp = cv.videoWidth / cv.videoHeight || 1; if (!q) { if (t - CAM.at > 600) CAM.p = null; return; }
   const p = Pose.mirror(q); if (CAM.p && t - CAM.at < 250) for (let i = 0; i < p.length; i++) if (i % 3 !== 2) p[i] = p[i] * .68 + CAM.p[i] * .32;
   CAM.p = p; CAM.at = t; const vis = [1, 2, 7, 8, 9, 10, 11, 12].every(i => V(p, i) > .5 && Y(p, i) > -.02 && Y(p, i) < 1.02); CAM.full = vis; if (!vis) CAM.since = 0; else if (!CAM.since) CAM.since = t;
-  if (PR.st === "run" || PR.st === "pre") { const s = now() - .07 * v.playbackRate, r = v.playbackRate, k = PR.b0 !== null ? PH(Math.max(PR.b0, beatAt(s))) : 0, mv = L.ph[k] && L.ph[k].mv; PR.U.push({ t: s, p }); if (PR.U.length > 400) PR.U.splice(0, 100); let b = null; for (const g of [0, .15, .3]) { const tg = L.track.target(s - g * r), m = tg && Pose.match(p, tg, mv); if (m && (!b || m.s > b.s)) b = m; } CAM.parts = b ? b.parts : {}; }
+  if (PR.st === "run" || PR.st === "pre") { const s = at - .05 * v.playbackRate, r = v.playbackRate, k = PR.b0 !== null ? PH(Math.max(PR.b0, beatAt(s))) : 0, mv = L.ph[k] && L.ph[k].mv; PR.U.push({ t: s, p }); if (PR.U.length > 400) PR.U.splice(0, 100); let b = null; for (const g of [0, .15, .3]) { const tg = L.track.target(s - g * r), m = tg && Pose.match(p, tg, mv); if (m && (!b || m.s > b.s)) b = m; } CAM.parts = b ? b.parts : {}; }
 }
 const ghost = document.createElement("canvas");
 function drawCam(t) {
   const [x, w, h] = fit(cc); const vw = cv.videoWidth, vh = cv.videoHeight; if (!vw || !w) return;
   const a = w / h, c = CAM.asp, crop = a > c ? c / a : a / c, cover = crop > .6; $("cam").classList.toggle("contain", !cover); const k = cover ? Math.max(w / c, h) : Math.min(w / c, h), m = q => [w / 2 + (q[0] + c / 2) * k, h / 2 + (q[1] - .5) * k]; m.k = k;
   const p = CAM.p; if (!p) return; const tg = (PR.st === "run" || PR.st === "pre") && L.track.target(t + .08 * v.playbackRate);
-  if (tg) { const su = Pose.size(p), st = Pose.size(tg), f = CAM.sc = CAM.sc ? CAM.sc * .92 + su / st * .08 : su / st, hu = Pose.mid(p, 7, 8), ht = Pose.mid(tg, 7, 8), fy = Math.max(Y(p, 11), Y(p, 12)), g = new Float32Array(tg), lo = Math.max(Y(tg, 11), Y(tg, 12)), full = CAM.full;
+  if (tg && Q < 2) { const su = Pose.size(p), st = Pose.size(tg), f = CAM.sc = CAM.sc ? CAM.sc * .92 + su / st * .08 : su / st, hu = Pose.mid(p, 7, 8), ht = Pose.mid(tg, 7, 8), fy = Math.max(Y(p, 11), Y(p, 12)), g = new Float32Array(tg), lo = Math.max(Y(tg, 11), Y(tg, 12)), full = CAM.full;
     for (let i = 0; i < 13; i++) { g[i * 3] = hu[0] + (tg[i * 3] - ht[0]) * f; g[i * 3 + 1] = full ? fy + (tg[i * 3 + 1] - lo) * f : hu[1] + (tg[i * 3 + 1] - ht[1]) * f; }
-    ghost.width = cc.width; ghost.height = cc.height; const y = ghost.getContext("2d"), d = cc.width / w; y.setTransform(d, 0, 0, d, 0, 0); Pose.paint(y, g, m, "#ffd9e5"); x.globalAlpha = .34; x.drawImage(ghost, 0, 0, w, h); x.globalAlpha = 1; }
+    const d = .5, gw = Math.ceil(w * d), gh = Math.ceil(h * d); if (ghost.width !== gw || ghost.height !== gh) { ghost.width = gw; ghost.height = gh; } const y = ghost.getContext("2d"); y.setTransform(1, 0, 0, 1, 0, 0); y.clearRect(0, 0, gw, gh); y.setTransform(d, 0, 0, d, 0, 0); Pose.paint(y, g, m, "#ffd9e5"); x.globalAlpha = .34; x.drawImage(ghost, 0, 0, w, h); x.globalAlpha = 1; }
   bones(x, p, m, Math.max(5, h / 90), z => { const s = CAM.parts[z]; return s === undefined || !tg ? "#fff" : s > .72 ? "#4fe3c1" : s > .5 ? "#ffd23f" : "#ff9a3c"; });
 }
 
@@ -260,11 +261,11 @@ async function practice(cam) {
   if (!L.beat || !L.sel.size) return; v.pause();
   try { const p = v.play(); if (p) p.then(() => { if (PR.st !== "run" && PR.st !== "pre") v.pause(); }).catch(() => {}); } catch (e) {}
   audio(); Object.assign(PR, { on: true, st: "mo", cam, q: [...L.sel].sort((a, b) => a - b), qi: 0, rep: 1, log: {}, b0: 1e9, b1: 1e9, duck: 0, U: [], next: null, paused: false, id: (PR.id || 0) + 1 }); const id = PR.id;
-  $("tap").hidden = false; $("kq").hidden = true; document.body.style.overflow = "hidden"; $("cho").append($("stage")); layout(); $("dSo").textContent = ""; $("tP").textContent = L.name; $("diem").textContent = ""; $("tG").textContent = "Tạm dừng"; clearRow(); gy("");
+  $("tap").hidden = false; $("kq").hidden = true; PR.y = scrollY; Q = S.nhe ? 2 : 0; tickAt = slowN = 0; document.body.classList.add("dangtap"); $("cho").append($("stage")); dirty = true; layout(); $("dSo").textContent = ""; $("tP").textContent = L.name; $("diem").textContent = ""; $("tG").textContent = "Tạm dừng"; clearRow(); gy("");
   try { lock = await navigator.wakeLock.request("screen"); } catch (e) {}
   if (!cam) { PR.st = "san"; return runSeg(); }
   camT("Đang mở camera. Bấm Cho phép khi được hỏi.");
-  try { await camOn(); if (id !== PR.id || !PR.on) return camOff(); camT("Đang chuẩn bị nhận dáng người, lần đầu cần tải khoảng 17 MB."); await model(p => { if (PR.st === "mo") camT(`Đang chuẩn bị nhận dáng người, ${Math.min(99, Math.round(p * 100))}%`); }); }
+  try { await camOn(); if (id !== PR.id || !PR.on) return camOff(); camT("Đang chuẩn bị nhận dáng người, lần đầu cần tải khoảng 17 MB."); await Eye.load(p => { if (PR.st === "mo") camT(`Đang chuẩn bị nhận dáng người, ${Math.min(99, Math.round(p * 100))}%`); }); }
   catch (e) { if (id !== PR.id || !PR.on) return; camOff(); camT(camErr(e), [["Thử lại", () => { stopPractice(); practice(true); }], ["Tập không camera", () => { PR.cam = false; layout(); PR.st = "san"; runSeg(); }]]); return; }
   if (id !== PR.id || !PR.on) return camOff(); CAM.on = true; CAM.since = 0; CAM.sc = 0; CAM.parts = {}; PR.st = "cho"; PR.t0 = performance.now(); PR.told = false; camLoop();
   camT("Lùi ra xa khoảng 2 tới 3 mét cho tới khi thấy cả đầu và bàn chân", [["Bắt đầu luôn", () => { PR.st = "san"; camT(""); runSeg(); }]]);
@@ -298,7 +299,7 @@ function timing(cs) {
 }
 function closePhrase(k) {
   const ok = PR.cur.filter(c => PH(c.i) === k && c.s !== null), lag = ok.length >= 4 ? timing(ok) : null, fx = Pose.digest(ok); const s = ok.length >= 4 ? ok.reduce((a, c) => a + c.s, 0) / ok.length * (1 - Math.max(0, Math.abs((lag || 0) - .06) - .18) * .7) : null;
-  const R = { k, s, fx, lag }; (PR.log[k] = PR.log[k] || []).push(R); if (s !== null) { L.best = L.best || {}; if (!(L.best[k] > s)) { L.best[k] = s; L.id === "demo" ? store.set("mua-demo", L.best) : keepLesson(); } $("diem").textContent = pct(s); } return R;
+  const R = { k, s, fx, lag }; (PR.log[k] = PR.log[k] || []).push(R); if (s !== null) { L.best = L.best || {}; if (!(L.best[k] > s)) { L.best[k] = s; keepLesson(); } $("diem").textContent = pct(s); } return R;
 }
 const late = R => R.lag !== null && R.lag >= .3, early = R => R.lag !== null && R.lag <= -.22;
 function advise(R) {
@@ -323,7 +324,7 @@ function jump(d) { if (!$("kq").hidden || PR.st === "mo" || PR.st === "cho") ret
 function unpause() { PR.paused = false; $("tG").textContent = "Tạm dừng"; }
 function pause(on) { if (!PR.on || PR.paused === on || !["pre", "run", "nghi", "dem"].includes(PR.st)) return; if (on) { PR.paused = true; PR.left = PR.next ? PR.next.at - performance.now() : 0; v.pause(); $("tG").textContent = "Tập tiếp"; } else { unpause(); if (PR.next) PR.next.at = performance.now() + PR.left; if (PR.st === "pre" || PR.st === "run") { audio(); v.play().catch(() => {}); } } }
 $("tG").onclick = () => { if (PR.st === "cham") { $("tG").textContent = "Tạm dừng"; audio(); go(); } else pause(!PR.paused); }; $("tL").onclick = () => jump(-1); $("tN").onclick = () => jump(1); $("tX").onclick = stopPractice;
-function stopPractice() { PR.on = false; PR.st = ""; PR.next = null; PR.b0 = PR.b1 = null; PR.duck = 0; v.pause(); try { v.volume = 1; } catch (e) {} camOff(); try { lock && lock.release(); } catch (e) {} lock = null; $("home").append($("stage")); $("tap").hidden = true; document.body.style.overflow = ""; board(); }
+function stopPractice() { PR.on = false; PR.st = ""; PR.next = null; PR.b0 = PR.b1 = null; PR.duck = 0; v.pause(); try { v.volume = 1; } catch (e) {} camOff(); try { lock && lock.release(); } catch (e) {} lock = null; $("home").append($("stage")); $("tap").hidden = true; document.body.classList.remove("dangtap"); dirty = true; board(); scrollTo(0, PR.y || 0); }
 function result() {
   v.pause(); camOff(); PR.st = "kq"; const ks = Object.keys(PR.log).map(Number).sort((a, b) => a - b), last = ks.map(k => PR.log[k].filter(r => r.s !== null).pop()).filter(Boolean), all = last.length ? last.reduce((s, r) => s + r.s, 0) / last.length : null, q = $("kq");
   const m = {}; for (const r of last) for (const f of r.fx) { const z = m[f.k] = m[f.k] || { k: f.k, v: 0, d: [] }; z.v += f.v; z.d.push(`đoạn ${r.k + 1} nhịp ${f.at.sort((a, b) => a - b).join(", ")}`); } const top = Object.values(m).sort((a, b) => b.v - a.v).filter(f => f.v > .5).slice(0, 4), tm = [[late, "Vào chậm hơn nhạc"], [early, "Vào sớm hơn nhạc"]].map(([f, n]) => [n, last.filter(f).map(r => r.k + 1)]).filter(z => z[1].length), weak = last.length ? last.reduce((a, b) => b.s < a.s ? b : a) : null;
@@ -334,6 +335,6 @@ function result() {
 addEventListener("visibilitychange", () => { if (document.hidden) { if (PR.on) pause(true); else v.pause(); } });
 addEventListener("keydown", e => { if (!PR.on) return; if (e.key === "Escape") stopPractice(); else if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); pause(!PR.paused); } });
 
-syncSegs(); openLesson(demoL()); setInterval(pass, 25); requestAnimationFrame(frame);
-window.TapMua = { PR, CAM, M, S, get L() { return L; }, now, A, onUser, beatT, detect };
+syncSegs(); openLesson(demoL()); loadList(); setInterval(pass, 25); requestAnimationFrame(frame);
+window.TapMua = { PR, CAM, S, get L() { return L; }, get Q() { return Q; }, now, A, beatT };
 }

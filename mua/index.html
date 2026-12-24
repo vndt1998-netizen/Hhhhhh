@@ -28,6 +28,10 @@ button:disabled{opacity:.45;cursor:default}
 .dau{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .dau h1{font-size:30px;flex:1}
 .dau button{background:var(--bg)}claude-header:not(:defined){display:none}
+#ds{display:flex;gap:8px;overflow-x:auto;margin:0 calc(-1*max(16px,3vw)) 14px;padding:4px max(16px,3vw);scrollbar-width:none}#ds::-webkit-scrollbar{display:none}
+#ds button{flex:none;max-width:260px;text-align:left;display:grid;line-height:1.25;padding:9px 16px;background:light-dark(rgba(255,255,255,.55),rgba(255,255,255,.12))}
+#ds b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800}#ds span{font-size:16px;font-weight:400;white-space:nowrap}
+#ds button[aria-current=true]{background:var(--dam);color:#fff}
 .hai{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(18px,3vw,44px);align-items:stretch}
 #stage{position:relative;border-radius:24px;overflow:hidden;background:light-dark(#ffb9ce,#5c1231);height:clamp(340px,62vh,600px)}
 #stage video,#stage canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -52,11 +56,12 @@ button:disabled{opacity:.45;cursor:default}
 #tapcam{background:var(--sang);color:var(--dam);font-size:21px;font-weight:800;min-height:64px;width:100%}
 .ph{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between}
 .ph button{background:none;text-decoration:underline;text-underline-offset:4px;padding-inline:0}
-@media(max-width:760px){.hai{grid-template-columns:minmax(0,1fr)}#stage{height:46vh;min-height:300px}.ten{align-items:center}.dau h1{font-size:26px}}
+@media(max-width:760px){.hai{grid-template-columns:minmax(0,1fr)}#stage{height:40vh;min-height:270px}.ten{align-items:center}.dau h1{font-size:26px}}
 </style>
 <section class="san"><div class="w">
   <header class="dau"><h1>Tập múa</h1><button id="them">Thêm bài mẫu</button><claude-header></claude-header></header>
   <input type="file" id="file" accept="video/*,audio/*" hidden>
+  <div id="ds" role="group" aria-label="Danh sách bài tập"></div>
   <div class="hai">
     <div id="home"><div id="stage" class="nom"><video id="v" playsinline webkit-playsinline preload="auto"></video><canvas id="vc" role="img" aria-label="Hình bài mẫu"></canvas></div></div>
     <div class="ben">
@@ -65,7 +70,7 @@ button:disabled{opacity:.45;cursor:default}
       <div class="nhip" id="row"></div>
       <div class="dk"><button class="chinh" id="play">Phát mẫu</button><div class="seg" id="sp" role="group" aria-label="Tốc độ"><button data-v="0.5">50%</button><button data-v="0.75">75%</button><button data-v="1">100%</button></div><button id="lat" aria-pressed="false">Lật gương</button><button id="xuong" aria-pressed="false">Khung xương</button></div>
       <button id="tapcam">Bật camera và tập</button>
-      <div class="ph"><span id="chonTxt"></span><button id="khongcam">Tập không camera</button></div>
+      <div class="ph"><span id="chonTxt"></span><button id="khongcam">Tập không camera</button><button id="xoa" hidden>Xóa bài này</button></div>
     </div>
   </div>
 </div></section>
@@ -73,7 +78,8 @@ button:disabled{opacity:.45;cursor:default}
 <style>
 .khoi{padding-block:34px 6px}.khoi>.w>h2,.kho h2{font-size:28px;margin-bottom:6px}
 .khoi p.g{color:var(--mute);max-width:62ch}
-.cau{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:center;padding:14px 0;border-top:2px solid var(--line)}
+body.dangtap{overflow:hidden}.dangtap .san,.dangtap .khoi,.dangtap .kho{display:none}
+.cau{content-visibility:auto;contain-intrinsic-size:auto 170px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:center;padding:14px 0;border-top:2px solid var(--line)}
 .cau:first-child{border-top:0}
 .cau label,.cau .t{white-space:nowrap}.cau label{display:flex;gap:10px;align-items:center;font-weight:800;font-size:20px;cursor:pointer;min-height:44px}
 .cau input{width:24px;height:24px;accent-color:#d92f68;flex:none}
@@ -104,11 +110,6 @@ button:disabled{opacity:.45;cursor:default}
 @media(max-width:860px){.doi{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.hang{grid-template-columns:minmax(0,1fr)}.hang .seg button{flex:1}}
 .kho{background:var(--sen);margin-top:36px;padding-block:30px 48px}
-#ds{display:grid;gap:8px;margin:12px 0 22px}
-.bai{display:flex;gap:10px;align-items:center}
-.bai button:first-child{flex:1;text-align:left;background:var(--bg);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.bai button[aria-current=true]{box-shadow:inset 0 0 0 3px var(--dam)}
-.bai span{font-weight:400}
 .meo{margin:0;padding-left:1em;list-style-type:"-  ";max-width:66ch;display:grid;gap:6px}
 </style>
 <section class="khoi"><div class="w doi">
@@ -117,6 +118,7 @@ button:disabled{opacity:.45;cursor:default}
     <div class="hang" id="hLap"><span>Mỗi đoạn lặp tối đa</span><div class="seg" id="lap"><button data-v="1">1</button><button data-v="2">2</button><button data-v="4">4</button><button data-v="8">8</button></div></div>
     <div class="hang"><span>Đếm nhịp bằng</span><div class="seg" id="dem"><button data-v="voice">Giọng</button><button data-v="tick">Tiếng gõ</button><button data-v="off">Tắt</button></div></div>
     <div class="hang"><span>Đọc góp ý</span><div class="seg" id="gop"><button data-v="1">Bật</button><button data-v="0">Tắt</button></div></div>
+    <div class="hang"><span>Độ mượt</span><div class="seg" id="nhe"><button data-v="0">Tự chỉnh</button><button data-v="1">Nhẹ máy nhất</button></div></div>
   </div>
   <div><h3>Chỉnh nhịp đếm</h3>
     <p style="color:var(--mute)">Máy đoán nhịp 1 đúng phần lớn, nhưng có bài sẽ lệch. Phát mẫu rồi sửa tại đây.</p>
@@ -127,8 +129,6 @@ button:disabled{opacity:.45;cursor:default}
 </div></section>
 
 <section class="kho"><div class="w">
-  <h2>Bài của bạn</h2>
-  <div id="ds"></div>
   <h2 style="font-size:22px">Chọn video mẫu thế nào để máy đọc đúng</h2>
   <ul class="meo"><li>Video đã tải về máy, thấy trọn người từ đầu tới chân, một người múa.</li><li>Máy quay đứng yên, nhạc rõ, dài dưới 5 phút.</li><li>Người mẫu quay mặt hay quay lưng đều được. Bạn cứ tập theo hướng thấy trên màn hình như soi gương.</li><li>Video và hình camera chỉ xử lý trên máy bạn, không gửi đi đâu.</li></ul>
   <p style="margin-top:20px;font-size:16px">Nhận dáng người: MediaPipe. Giọng đọc: Piper, dữ liệu VAIS-1000 (CC BY 4.0). Nhạc bài thử tự soạn.</p>
@@ -157,18 +157,18 @@ button:disabled{opacity:.45;cursor:default}
 .giua{flex:1;min-height:0;position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .giua .cho,.giua #stage{height:100%;min-height:0;border-radius:18px}
 .giua #cam{position:relative;border-radius:18px;overflow:hidden;background:#0d0308}
-#cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%}#cam video{object-fit:cover;transform:scaleX(-1)}
+#cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;will-change:transform}#cam video{object-fit:cover;transform:scaleX(-1)}
 #cam.contain video{object-fit:contain}
 #camT{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:18px;gap:14px;font-size:19px;background:rgba(13,3,8,.62)}
-#dSo{position:absolute;z-index:3;left:50%;top:10px;transform:translateX(-50%);font-size:clamp(96px,17vmin,190px);line-height:.86;font-weight:800;color:var(--sang);text-shadow:0 4px 24px rgba(0,0,0,.65);pointer-events:none;font-variant-numeric:tabular-nums}
+#dSo{position:absolute;z-index:3;left:50%;top:10px;transform:translateX(-50%);font-size:clamp(96px,17vmin,190px);line-height:.86;font-weight:800;color:var(--sang);text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none;font-variant-numeric:tabular-nums}
 #dSo.cb{color:#fff}
-#diem{position:absolute;right:12px;top:10px;font-size:30px;font-weight:800;text-shadow:0 2px 10px #000}
+#diem{position:absolute;right:12px;top:10px;font-size:30px;font-weight:800;text-shadow:0 1px 4px #000}
 #gy{min-height:2.5em;display:grid;place-items:center;text-align:center;font-size:clamp(20px,3.4vmin,30px);font-weight:600;line-height:1.2;border-radius:16px;padding:8px 14px;background:#360a1e}
 #gy.sua{background:var(--sua);color:#2b0a00}#gy.ok{background:var(--ok);color:#04251d}
 .phu .nhip i{background:rgba(255,255,255,.12);transition:background .15s}.phu .nhip i.g3{background:var(--ok);color:#04251d}.phu .nhip i.g2{background:#ffe9b0;color:var(--dam)}.phu .nhip i.g1{background:var(--sua);color:#2b0a00}.phu .nhip i.on{box-shadow:0 0 0 4px var(--sang)}.phu .nhip i.on:not(.g1,.g2,.g3){background:var(--sang);color:var(--dam)}.phu .seg button[aria-pressed=true]{background:#ffe9f0;color:var(--dam)}
 .du{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 @media(orientation:portrait){.giua{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,.82fr) minmax(0,1fr)}#dSo{left:12px;top:8px;transform:none}#diem{font-size:26px}}
-.giua.to{display:block}.giua.to #cam{height:100%}.giua.to .cho{position:absolute;z-index:2;left:10px;bottom:10px;width:min(38%,300px);height:38%;box-shadow:0 6px 30px rgba(0,0,0,.6);border-radius:18px}
+.giua.to{display:block}.giua.to #cam{height:100%}.giua.to .cho{position:absolute;z-index:2;left:10px;top:10px;width:min(42%,320px);height:44%;border-radius:18px}.giua.to #dSo{left:auto;right:14px;top:10px;transform:none}.giua.to #diem{top:auto;bottom:10px}
 .giua.mot{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 #kq{position:absolute;inset:0;z-index:5;background:#1d0812;overflow:auto;padding:clamp(16px,3vw,40px)}
 #kq .w{display:grid;gap:20px}
@@ -189,9 +189,10 @@ button:disabled{opacity:.45;cursor:default}
 </div>
 <div id="tb" role="alert" hidden></div>
 
-<script src="js/beat.js"></script>
-<script src="js/pose.js"></script>
-<script src="js/demo.js"></script>
-<script src="js/app.js"></script>
+<script src="js/beat.js?v=3"></script>
+<script src="js/pose.js?v=3"></script>
+<script src="js/demo.js?v=3"></script>
+<script src="js/eye.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>
